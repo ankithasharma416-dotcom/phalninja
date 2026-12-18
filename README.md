@@ -47,6 +47,16 @@ Shorter duel while testing: add `?t=20` to the address.
 
 Tips: sit facing a window or lamp (not with a window behind you), keep your hand about an arm's length from the laptop, and keep the other hand out of the picture in solo mode.
 
+### Online room: play with friends in different places
+Everyone opens the **same website** (your Render address) on their own laptop and uses their own camera.
+1. **Host:** type your name, click **Host online room**, allow the camera. You get a 4-letter room code and an invite link.
+2. **Friends:** open the invite link (or the site, then type the code), enter their name, click **Join**, allow their camera.
+3. Up to 6 players. When everyone is in, the host picks 30, 60 or 90 seconds and clicks **Start match**.
+4. Everyone sees a 3-2-1 countdown, and everyone gets exactly the **same fruit** at the same time. A live scoreboard is on screen.
+5. When time is up, everyone sees the final ranking and the winner. The host can click **Play again** for a rematch.
+
+Notes: this needs the deployed (Render) website, because friends cannot reach `localhost` on your laptop. Open the site once yourself first (the free plan sleeps and takes about 30 seconds to wake up). Nobody can join a match that has already started. If the host leaves, the next player becomes host.
+
 ### Phones as knives (optional)
 Click "Use phones as knives instead" on the first screen for the QR-code mode: scan, type a name, enable motion sensors, hold the phone like a knife,
 point at the screen and tap Recenter. One phone is solo, two phones make a duel. Needs HTTPS, so use the Render URL on iPhone.

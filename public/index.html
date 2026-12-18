@@ -10,11 +10,11 @@
   canvas { display: block; }
 
   /* Pairing card: shown until a phone opens the link (or mouse mode is chosen), then it fades away */
-  #pairWrap { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; cursor: default;
+  #pairWrap, #lobbyWrap { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; cursor: default;
     transition: opacity .4s ease, transform .4s ease, visibility 0s linear 0s; }
-  #pairWrap.hide { opacity: 0; transform: scale(.97) translateY(10px); visibility: hidden; pointer-events: none;
+  #pairWrap.hide, #lobbyWrap.hide { opacity: 0; transform: scale(.97) translateY(10px); visibility: hidden; pointer-events: none;
     transition: opacity .4s ease, transform .4s ease, visibility 0s linear .4s; }
-  #pair { width: min(780px, 100%); border-radius: 28px; padding: 34px 38px 26px; text-align: center;
+  #pair, #lobby { width: min(780px, 100%); border-radius: 28px; padding: 34px 38px 26px; text-align: center;
     background: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.14);
     -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
   .p-title { font-size: clamp(30px, 5vw, 54px); font-weight: 900; letter-spacing: .08em;
@@ -70,6 +70,41 @@
   #pipWrap { position: fixed; left: 18px; bottom: 44px; opacity: 0; transition: opacity .4s; pointer-events: none; }
   #pipWrap.on { opacity: 1; }
   #pip { width: 240px; height: 135px; border-radius: 14px; display: block; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+
+  /* Online play */
+  .or { margin: 20px auto 0; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.12); max-width: 640px; }
+  .or small { display: block; opacity: .6; font-size: 13px; margin-bottom: 12px; }
+  .orow { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; align-items: stretch; }
+  .big.green { background: linear-gradient(135deg, #22c55e, #14b8a6); box-shadow: 0 10px 30px rgba(34,197,94,.3); flex: 1 1 200px; max-width: 280px; padding: 14px 16px; font-size: 17px; }
+  .joinbox { display: flex; gap: 8px; flex: 1 1 250px; max-width: 320px; }
+  .joinbox input { flex: 1; min-width: 0; box-sizing: border-box; text-transform: uppercase; letter-spacing: .3em; text-align: center; font: inherit; font-size: 20px; font-weight: 800; padding: 12px;
+    border-radius: 14px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; outline: none; }
+  .joinbox input::placeholder { letter-spacing: .1em; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.4); }
+  .joinbox button { border: 0; border-radius: 14px; padding: 0 20px; font: inherit; font-size: 16px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #6a5cff, #35c6ff); cursor: pointer; }
+  .joinbox button:disabled, .big.green:disabled { opacity: .55; cursor: wait; }
+  #lobby { text-align: center; max-width: 560px; padding: 28px 30px 24px; border-radius: 28px;
+    background: linear-gradient(160deg, rgba(255,255,255,.13), rgba(255,255,255,.05)); border: 1px solid rgba(255,255,255,.16);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  .lb-label { font-size: 13px; letter-spacing: .2em; opacity: .6; font-weight: 700; }
+  .lb-code { font-size: clamp(46px, 9vw, 80px); font-weight: 900; letter-spacing: .22em; padding-left: .22em; line-height: 1.05;
+    background: linear-gradient(90deg, #ffe066, #ff9f1c 50%, #ff4d4d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lb-share { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .lb-share input { flex: 1; min-width: 0; box-sizing: border-box; padding: 11px 13px; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 13px; outline: none; }
+  .lb-share button, #lbLeave { border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.1); color: #fff; border-radius: 12px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  #lbLeave { background: transparent; color: rgba(244,245,255,.7); margin-top: 12px; padding: 9px 18px; border-radius: 99px; }
+  #lbPlayers, #lbResults { display: grid; gap: 8px; margin: 14px 0; text-align: left; }
+  .pl-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.08); font-weight: 700; font-size: 16px; }
+  .pl-row i { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; }
+  .pl-row b { flex: 0 0 28px; font-size: 20px; text-align: center; }
+  .pl-row .sc { margin-left: auto; font-size: 22px; font-weight: 900; }
+  .pl-row.me { background: rgba(255,209,102,.18); outline: 1px solid rgba(255,209,102,.5); }
+  .pl-row .you { opacity: .55; font-weight: 600; font-size: 13px; }
+  .lb-win { text-align: center; font-size: 28px; font-weight: 900; color: #ffd166; margin-bottom: 2px; }
+  #lbMsg { min-height: 20px; font-size: 14px; opacity: .75; margin: 4px 0 10px; }
+  .lb-host { display: flex; gap: 10px; justify-content: center; align-items: stretch; flex-wrap: wrap; }
+  .lb-host select { border-radius: 14px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 700; padding: 0 12px; }
+  .lb-host select option { color: #111; }
+  .lb-host .big { flex: 0 1 260px; }
   #keys { position: fixed; left: 18px; bottom: 16px; font-size: 12px; opacity: .35; }
 </style>
 </head>
@@ -81,12 +116,19 @@
     <div class="p-title">PHAL NINJA</div>
     <div class="p-sub">Slice fruit with your finger. Your laptop camera tracks your hand.</div>
     <div class="names">
-      <input id="n1" maxlength="14" placeholder="Player 1 name" autocomplete="off">
-      <input id="n2" maxlength="14" placeholder="Player 2 name (duel)" autocomplete="off">
+      <input id="n1" maxlength="14" placeholder="Your name" autocomplete="off">
+      <input id="n2" maxlength="14" placeholder="Player 2 (same laptop)" autocomplete="off">
     </div>
     <div class="modes">
       <button class="big" id="camSolo">🖐 Play solo</button>
-      <button class="big alt" id="camDuel">⚔️ Duel · 2 players</button>
+      <button class="big alt" id="camDuel">⚔️ Duel · same laptop</button>
+    </div>
+    <div class="or">
+      <small>Friends far away? Play together online. Everyone uses their own laptop and camera.</small>
+      <div class="orow">
+        <button class="big green" id="onHost">🌐 Host online room</button>
+        <div class="joinbox"><input id="joinCode" maxlength="4" placeholder="ROOM CODE" autocomplete="off" autocapitalize="characters"><button id="onJoin">Join</button></div>
+      </div>
     </div>
     <div id="camMsg"></div>
     <p class="tip">Sit facing a window or lamp so your hand is well lit, show your hand to the camera and point with your index finger.
@@ -106,6 +148,21 @@
   </div>
 </div>
 
+<div id="lobbyWrap" class="hide">
+  <div id="lobby">
+    <div class="lb-label">ROOM CODE</div>
+    <div class="lb-code" id="lbCode">····</div>
+    <div class="lb-share"><input id="lbLink" readonly><button id="lbCopy">Copy invite link</button></div>
+    <div id="lbResults"></div>
+    <div id="lbPlayers"></div>
+    <div id="lbMsg"></div>
+    <div class="lb-host" id="lbHost">
+      <select id="lbDur"><option value="30">30 s</option><option value="60" selected>60 s</option><option value="90">90 s</option></select>
+      <button class="big" id="lbStart">Start match</button>
+    </div>
+    <button id="lbLeave">Leave room</button>
+  </div>
+</div>
 <div id="invite">
   <img id="qr2" alt="Scan to join">
   <div><b>Add Player 2</b><span>Scan to start a 60-second duel</span></div>
@@ -151,6 +208,8 @@
   const wins = [0, 0];
   const players = [0, 1].map(() => ({ connected: false, ready: false, name: '', x: 0.5, y: 0.5 }));
   const mouse = { x: 0.5, y: 0.5 };
+  const online = { on: false, id: '', code: '', host: '', status: 'lobby', players: [], result: null, lastSent: -1, lastSendT: 0 };
+  const OCOL = ['#ff4d6d', '#6ee7ff', '#ffd166', '#7bff8a', '#c084fc', '#ff9f43'];
   let pending = 0, mouseMode = false, muted = false, camMode = false, camCount = 1;
   const connectedCount = () => players.filter(p => p.connected).length;
 
@@ -532,7 +591,7 @@
     }
     spawnWave() {
       const duel = this.kind === 'duel';
-      const diff = duel ? Math.min(1, this.t / DUEL_SECONDS) : Math.min(1, this.score / 90);   // duel gets harder with time, not score, so it stays fair
+      const diff = duel ? Math.min(1, this.t / (this.dur || DUEL_SECONDS)) : Math.min(1, this.score / 90);   // duel gets harder with time, not score, so it stays fair
       const n = 1 + Math.floor(this.rng() * (1 + diff * 3));
       const r1 = this.rng(), r2 = this.rng();
       const bombAllowed = duel ? this.t > 5 : this.score >= 4;
@@ -723,6 +782,7 @@
   // ---------- Round flow ----------
   function setState(s) { state = s; updateUI(); }
   function startable() {
+    if (online.on) return false;                              // online matches are started from the room screen
     const c = connectedCount();
     if (c === 0) return mouseMode;
     if (c === 1) return true;
@@ -763,6 +823,7 @@
     play = []; setState('menu'); toast(msg, W / 2, H * 0.4, '#ff9aa8', 30);
   }
   function checkAbort() {
+    if (mode === 'online') return;
     if (state !== 'play' && state !== 'countdown') return;
     if (mode === 'duel' && !(players[0].connected && players[1].connected)) abort('A player left the duel');
     else if (mode === 'solo' && usedSlot >= 0 && !players[usedSlot].connected) abort('Controller disconnected');
@@ -885,38 +946,24 @@
   }
   function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load hand tracking files. Did you run npm install?')); document.head.appendChild(s); }); }
 
-  async function startCamera(count) {
-    const n1 = ($('n1').value.trim() || 'Player 1').slice(0, 14);
-    let n2 = ($('n2').value.trim() || 'Player 2').slice(0, 14); if (n2.toLowerCase() === n1.toLowerCase()) n2 += ' 2';
-    try { localStorage.setItem('swingCamNames', JSON.stringify([$('n1').value.trim(), $('n2').value.trim()])); } catch (e) {}
-    $('camSolo').disabled = $('camDuel').disabled = true;
-    try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('The camera needs a secure page (https or localhost).');
-      camMsg('Allow the camera when your browser asks…');
-      try {                                                 // ask for a fast, light picture; if this camera can't do that, fall back to whatever it has
-        cam.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 60 }, facingMode: 'user' }, audio: false });
-      } catch (e1) {
-        if (/NotAllowed|Permission|NotFound|Devices/i.test(String(e1 && (e1.name || e1.message)))) throw e1;
-        cam.stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      }
-      cam.video.srcObject = cam.stream; await cam.video.play();
-      camMsg('Loading hand tracking… (a few seconds the first time)');
-      await loadScript('/vendor/hands/hands.js');
-      cam.hands = new window.Hands({ locateFile: f => '/vendor/hands/' + f });
-      cam.hands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.55, minTrackingConfidence: 0.5 });
-      cam.hands.onResults(r => { onHands(r.multiHandLandmarks || [], cam.capT || performance.now(), performance.now()); cam.fps.n++; });
-      await cam.hands.initialize();
-    } catch (e) {
-      const m = String((e && e.message) || e);
-      camMsg(/denied|NotAllowed|Permission/i.test(m) ? 'Camera is blocked. Click the camera icon in the address bar, allow it, then try again.'
-        : /NotFound|Devices/i.test(m) ? 'No camera found on this laptop.' : m);
-      $('camSolo').disabled = $('camDuel').disabled = false; return;
+  async function initCamera() {                            // camera permission + hand tracking, done once
+    if (cam.on) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('The camera needs a secure page (https or localhost).');
+    camMsg('Allow the camera when your browser asks…');
+    try {                                                   // ask for a fast, light picture; if this camera can't do that, fall back to whatever it has
+      cam.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 60 }, facingMode: 'user' }, audio: false });
+    } catch (e1) {
+      if (/NotAllowed|Permission|NotFound|Devices/i.test(String(e1 && (e1.name || e1.message)))) throw e1;
+      cam.stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
     }
-    camCount = count; camMode = true; cam.on = true;
-    players[0].connected = players[0].ready = true; players[0].name = n1; players[0].x = players[0].y = 0.5;
-    players[1].connected = players[1].ready = count === 2; players[1].name = count === 2 ? n2 : ''; players[1].x = players[1].y = 0.5;
-    trk.forEach(t => { t.fx.x = null; t.fy.x = null; t.seen = -99; t.raw = { x: 0.5, y: 0.5 }; });
-    camMsg(''); updateUI(); checkAbort();
+    cam.video.srcObject = cam.stream; await cam.video.play();
+    camMsg('Loading hand tracking… (a few seconds the first time)');
+    await loadScript('/vendor/hands/hands.js');
+    cam.hands = new window.Hands({ locateFile: f => '/vendor/hands/' + f });
+    cam.hands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.55, minTrackingConfidence: 0.5 });
+    cam.hands.onResults(r => { onHands(r.multiHandLandmarks || [], cam.capT || performance.now(), performance.now()); cam.fps.n++; });
+    await cam.hands.initialize();
+    cam.on = true;
     const v = cam.video; let busy = false, lastVT = -1;
     setInterval(() => { cam.fps.v = cam.fps.n; cam.fps.n = 0; }, 1000);
     const run = async (t) => {                              // t = when this camera frame was captured (ms, same clock as performance.now)
@@ -931,17 +978,138 @@
       (function poll() { if (!cam.on) return; if (v.readyState >= 2 && v.currentTime !== lastVT) { lastVT = v.currentTime; run(performance.now()); } requestAnimationFrame(poll); })();
     }
   }
+  const setButtons = dis => ['camSolo', 'camDuel', 'onHost', 'onJoin'].forEach(id => { $(id).disabled = dis; });
+  function resetTracking() { trk.forEach(t => { t.fx.x = null; t.fy.x = null; t.seen = -99; t.raw = { x: 0.5, y: 0.5 }; }); buf[0].length = buf[1].length = 0; }
+  function enterCamMode(count, n1, n2) {
+    camCount = count; camMode = true;
+    players[0].connected = players[0].ready = true; players[0].name = n1; players[0].x = players[0].y = 0.5;
+    players[1].connected = players[1].ready = count === 2; players[1].name = count === 2 ? n2 : ''; players[1].x = players[1].y = 0.5;
+    resetTracking(); camMsg(''); updateUI(); checkAbort();
+  }
+  function enterOnline(opts, name) {                       // create or join a room on the server, then show the room screen
+    camMsg(opts.kind === 'create' ? 'Creating your room…' : 'Joining the room…');
+    socket.timeout(8000).emit(opts.kind === 'create' ? 'on:create' : 'on:join', { name, code: opts.code }, (err, ack) => {
+      if (err || !ack) { camMsg('Could not reach the server. Check your internet and try again.'); setButtons(false); return; }
+      if (!ack.ok) { camMsg(ack.error); setButtons(false); return; }
+      online.on = true; online.id = ack.id; online.code = ack.code; online.status = 'lobby'; online.result = null;
+      camCount = 1; camMode = true;
+      players[0].connected = players[0].ready = true; players[0].name = name; players[0].x = players[0].y = 0.5;
+      players[1].connected = players[1].ready = false; players[1].name = '';
+      resetTracking(); camMsg(''); updateUI(); renderLobby();
+    });
+  }
+  async function startCamera(count, onl) {
+    const n1 = ($('n1').value.trim() || 'Player 1').slice(0, 14);
+    let n2 = ($('n2').value.trim() || 'Player 2').slice(0, 14); if (n2.toLowerCase() === n1.toLowerCase()) n2 += ' 2';
+    try { localStorage.setItem('swingCamNames', JSON.stringify([$('n1').value.trim(), $('n2').value.trim()])); } catch (e) {}
+    setButtons(true);
+    try { await initCamera(); } catch (e) {
+      const m = String((e && e.message) || e);
+      camMsg(/denied|NotAllowed|Permission/i.test(m) ? 'Camera is blocked. Click the camera icon in the address bar, allow it, then try again.'
+        : /NotFound|Devices/i.test(m) ? 'No camera found on this laptop.' : m);
+      setButtons(false); return;
+    }
+    if (onl) enterOnline(onl, $('n1').value.trim().slice(0, 14) || 'Player'); else enterCamMode(count, n1, n2);
+  }
+  $('onHost').addEventListener('click', () => startCamera(1, { kind: 'create' }));
+  $('onJoin').addEventListener('click', () => {
+    const code = $('joinCode').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    if (code.length !== 4) { camMsg('Type the 4-letter room code your friend sent you.'); $('joinCode').focus(); return; }
+    startCamera(1, { kind: 'join', code });
+  });
+  $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('onJoin').click(); });
+  { const q = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    if (q.length === 4) { $('joinCode').value = q; camMsg(`You're invited to room ${q}. Type your name, then press Join.`); setTimeout(() => $('n1').focus(), 50); } }
   $('camSolo').addEventListener('click', () => startCamera(1));
   $('camDuel').addEventListener('click', () => startCamera(2));
   $('phoneBtn').addEventListener('click', () => { const b = $('phoneBody'); b.classList.toggle('off'); $('phoneBtn').textContent = b.classList.contains('off') ? 'Use phones as knives instead' : 'Hide phone setup'; });
   try { const nm = JSON.parse(localStorage.getItem('swingCamNames') || '[]'); $('n1').value = nm[0] || ''; $('n2').value = nm[1] || ''; } catch (e) {}
-  if (/[?&]debug\b/.test(location.search)) window.__swing = { sprite: (e, half) => getSprite(e, half), SC, onHands: (l) => onHands(l, performance.now(), performance.now()), get fps() { return cam.fps.v; }, get buf() { return buf; }, lag, camObj: cam, players, get state() { return state; }, get play() { return play; }, get cam() { return { camMode, camCount }; } };
+  if (/[?&]debug\b/.test(location.search)) window.__swing = { online, sprite: (e, half) => getSprite(e, half), SC, onHands: (l) => onHands(l, performance.now(), performance.now()), get fps() { return cam.fps.v; }, get buf() { return buf; }, lag, camObj: cam, players, get state() { return state; }, get play() { return play; }, get cam() { return { camMode, camCount }; } };
+
+
+  // ---------- Online room: lobby, match, results ----------
+  function renderLobby() {
+    const show = online.on && (online.status === 'lobby' || (online.status === 'over' && online.result));
+    $('lobbyWrap').classList.toggle('hide', !show);
+    if (!show) return;
+    const me = online.id, isHost = online.host === me, medals = ['🥇', '🥈', '🥉'], n = online.players.length;
+    $('lbCode').textContent = online.code; $('lbLink').value = location.origin + '/?room=' + online.code;
+    const R = $('lbResults'), P = $('lbPlayers');
+    if (online.result) {
+      const top = online.result[0], tie = online.result.filter(p => p.score === top.score);
+      R.innerHTML = `<div class="lb-win">${tie.length > 1 ? "🤝 It's a draw!" : '🏆 ' + esc(top.name) + ' wins!'}</div>` +
+        online.result.map((p, i) => `<div class="pl-row ${p.id === me ? 'me' : ''}"><b>${medals[i] || i + 1}</b>${esc(p.name)}${p.id === me ? ' <span class="you">(you)</span>' : ''}<span class="sc">${p.score}</span></div>`).join('');
+      P.innerHTML = '';
+    } else {
+      R.innerHTML = '';
+      P.innerHTML = online.players.map((p, i) => `<div class="pl-row"><i style="background:${OCOL[i % 6]}"></i>${esc(p.name)}${p.id === online.host ? ' 👑' : ''}${p.id === me ? ' <span class="you">(you)</span>' : ''}</div>`).join('');
+    }
+    $('lbHost').style.display = isHost ? 'flex' : 'none';
+    $('lbStart').disabled = n < 2; $('lbStart').textContent = online.result ? 'Play again' : 'Start match';
+    $('lbMsg').textContent = !isHost ? 'Waiting for the host to start…' : n < 2 ? 'Send the code or link to a friend. You need at least 2 players.' : `${n} players ready. Start when everyone is here!`;
+  }
+  function startOnlineRound(seed, duration) {
+    online.status = 'playing'; online.result = null; online.lastSent = -1; online.lastSendT = 0;
+    mode = 'online'; usedSlot = 0;
+    play = [new Arena({ x: 0, w: W, kind: 'duel', owner: 0, seed, blades: [new Blade(() => players[0])] })];
+    play[0].dur = duration; play[0].name = players[0].name;
+    countdownT = 3; duelT = duration; lastTick = 4; confetti = [];
+    renderLobby(); setState('countdown');
+  }
+  function endOnline() {
+    overAt = now; sfx.win(); socket.emit('on:final', { score: play[0].score }); setState('over');
+  }
+  function drawOnlineHUD() {
+    const a = play[0]; if (!a) return;
+    const pad = Math.max(22, W * 0.022), u = H * 0.01, ic = Math.max(36, u * 5.6);
+    emoji('🍉', pad + ic * 0.5, pad + ic * 0.55, ic * 0.5, -0.3);
+    txtO(String(a.score), pad + ic * 1.3, pad + ic * 0.62, Math.max(54, u * 9.5), '#fff', 900, 'left');
+    txtO(players[0].name, pad + 4, pad + ic * 0.62 + Math.max(50, u * 7.4), Math.max(15, u * 2.3), '#ffe9b0', 800, 'left');
+    if (state === 'play') {
+      const secs = Math.max(0, Math.ceil(duelT)), mm = Math.floor(secs / 60), ss = String(secs % 60).padStart(2, '0');
+      rr(W / 2 - 62, pad - 8, 124, 52, 26); ctx.fillStyle = 'rgba(8,9,20,.7)'; ctx.fill();
+      txt(`${mm}:${ss}`, W / 2, pad + 18, 32, secs <= 10 ? '#ff6b6b' : '#fff', 900);
+    }
+    const rows = online.players.map((p, i) => ({ id: p.id, name: p.name, col: OCOL[i % 6], score: p.id === online.id ? a.score : p.score })).sort((x, y) => y.score - x.score);
+    const rh = Math.max(26, u * 3.7), w = Math.min(240, W * 0.27), x0 = W - pad - w, y0 = pad;
+    rr(x0 - 10, y0 - 8, w + 20, rows.length * rh + 14, 16); ctx.fillStyle = 'rgba(8,9,20,.6)'; ctx.fill();
+    rows.forEach((r, i) => {
+      const y = y0 + i * rh + rh / 2, me = r.id === online.id, fs = Math.max(13, rh * 0.5);
+      if (me) { rr(x0 - 6, y - rh / 2 + 1, w + 12, rh - 2, 10); ctx.fillStyle = 'rgba(255,209,102,.2)'; ctx.fill(); }
+      txt(String(i + 1), x0 + 8, y, fs, 'rgba(255,255,255,.55)', 800, 'center');
+      ctx.fillStyle = r.col; ctx.beginPath(); ctx.arc(x0 + 26, y, 5, 0, 6.283); ctx.fill();
+      txt(r.name, x0 + 38, y, fs, me ? '#fff' : 'rgba(255,255,255,.88)', 800, 'left');
+      txt(String(r.score), x0 + w, y, fs * 1.1, '#fff', 900, 'right');
+    });
+  }
+  $('lbStart').addEventListener('click', () => { if (online.host === online.id) socket.emit('on:start', { duration: Number($('lbDur').value) }); });
+  $('lbLeave').addEventListener('click', () => { socket.emit('on:leave'); location.href = location.pathname; });
+  $('lbCopy').addEventListener('click', async () => {
+    const link = $('lbLink').value;
+    try { await navigator.clipboard.writeText(link); } catch (e) { $('lbLink').select(); document.execCommand && document.execCommand('copy'); }
+    $('lbCopy').textContent = 'Copied ✓'; setTimeout(() => { $('lbCopy').textContent = 'Copy invite link'; }, 1600);
+  });
+  $('lbLink').addEventListener('focus', e => e.target.select());
 
   // ---------- Networking ----------
   socket = io();
   socket.on('connect', () => {
+    if (online.on) { location.reload(); return; }              // the server lost our room (restart or dropped connection): start fresh
     if (!camMode) { players.forEach(p => { p.connected = false; p.ready = false; }); pending = 0; updateUI(); }
     socket.emit('host:create', null, ({ code, qr }) => { $('code').textContent = 'ROOM ' + code; $('qr').src = qr; $('qr2').src = qr; });
+  });
+  socket.on('disconnect', () => { if (online.on) toast('Connection lost. Reconnecting…', W / 2, H * 0.4, '#ff9aa8', 30); });
+  socket.on('on:lobby', L => {
+    online.players = L.players; online.host = L.host; online.status = L.status;
+    const me = L.players.find(p => p.id === online.id); if (me && online.on) players[0].name = me.name;
+    if (online.on) renderLobby();
+  });
+  socket.on('on:start', d => { if (online.on) startOnlineRound(d.seed, d.duration); });
+  socket.on('on:result', d => {
+    if (!online.on) return;
+    online.result = d.ranking; online.status = 'over';
+    if (play[0] && d.ranking.length && play[0].score === d.ranking[0].score) { spawnConfetti(0); }
+    renderLobby();
   });
   socket.on('lobby', L => {
     if (camMode) return;
@@ -987,6 +1155,11 @@
       const n = Math.ceil(countdownT);
       if (n < lastTick && n > 0) { lastTick = n; sfx.tick(); }
       if (countdownT <= 0) { setState('play'); sfx.go(); toast('SLICE!', W / 2, H * 0.45, '#ffd166', 72); }
+    } else if (state === 'play' && mode === 'online') {
+      duelT -= dt;
+      const sc = play[0].score;
+      if (sc !== online.lastSent && now - online.lastSendT > 0.12) { socket.emit('on:score', { score: sc }); online.lastSent = sc; online.lastSendT = now; }
+      if (duelT <= 0) endOnline();
     } else if (state === 'play' && mode === 'duel') {
       duelT -= dt;
       if (duelT <= 0) endDuel();
@@ -1086,6 +1259,12 @@
   }
 
   function drawCountdown() {
+    if (mode === 'online') {
+      txt('GET READY', W / 2, H * 0.18, Math.max(18, H * 0.03), 'rgba(255,255,255,.75)', 800);
+      txt(String(Math.max(1, Math.ceil(countdownT))), W / 2, H * 0.44, Math.min(H * 0.3, 230), '#fff', 900);
+      txt(online.players.map(p => p.name).join('   vs   '), W / 2, H * 0.68, Math.max(20, H * 0.04), '#ffd166', 900);
+      return;
+    }
     txt('GET READY', W / 2, H * 0.18, Math.max(18, H * 0.03), 'rgba(255,255,255,.75)', 800);
     txt(String(Math.max(1, Math.ceil(countdownT))), W / 2, H * 0.44, Math.min(H * 0.3, 230), '#fff', 900);
     play.forEach((a, i) => txt(a.name, a.x + a.w / 2, H * 0.68, Math.max(24, H * 0.05), PCOL[i], 900));
@@ -1101,6 +1280,7 @@
   }
 
   function drawMenu() {
+    if (online.on) return;
     if (!(mouseMode || camMode || connectedCount() > 0 || pending > 0)) return;   // the pairing card is up: it has its own title
     title('PHAL NINJA', H * 0.15, Math.min(W * 0.1, H * 0.15));
     const msg = menuMessage();
@@ -1122,6 +1302,15 @@
   }
 
   function drawOverCard() {
+    if (mode === 'online' && online.on) {                       // before the server sends the final ranking
+      if (online.result) return;
+      const cw = Math.min(520, W * 0.88), ch = Math.min(230, H * 0.36), cx = W / 2 - cw / 2, cy = H * 0.2;
+      card(cx, cy, cw, ch);
+      txt("TIME'S UP!", W / 2, cy + ch * 0.2, Math.min(38, ch * 0.17), '#ffd166', 900);
+      txt(String(play[0] ? play[0].score : 0), W / 2, cy + ch * 0.55, Math.min(80, ch * 0.36), '#fff', 900);
+      txt('Waiting for everyone to finish…', W / 2, cy + ch * 0.87, Math.max(14, ch * 0.07), 'rgba(255,255,255,.7)', 600);
+      return;
+    }
     if (mode === 'duel' && play.length === 2) {
       const s0 = play[0].score, s1 = play[1].score, win = s0 === s1 ? -1 : (s0 > s1 ? 0 : 1);
       const cw = Math.min(580, W * 0.88), ch = Math.min(310, H * 0.46), cx = W / 2 - cw / 2, cy = H * 0.07;
@@ -1155,7 +1344,7 @@
     if (state === 'over') drawOver();
     menuArena.draw();
 
-    if (state === 'play' || state === 'countdown') { if (mode === 'duel') drawDuelHUD(); else drawSoloHUD(); }
+    if (state === 'play' || state === 'countdown') { if (mode === 'online') drawOnlineHUD(); else if (mode === 'duel') drawDuelHUD(); else drawSoloHUD(); }
     if (state === 'countdown') drawCountdown();
     if (state === 'menu') drawMenu();
     if (state === 'over') drawOverCard();

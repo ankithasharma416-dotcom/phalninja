@@ -1,5 +1,5 @@
-// Swing Slice server: serves the game + phone controllers and relays phones -> laptop.
-// Up to 2 phones can join one laptop (solo or duel).
+// Phal Ninja server: serves the game, relays phone controllers -> laptop, and runs online rooms so friends in different places can play the same match.
+// Up to 2 phones can join one laptop (solo or local duel). Online rooms hold up to 6 players, each on their own device.
 //
 // Two modes:
 //  1. Local (default): serves HTTPS with a self-made certificate (browsers show a warning).
@@ -97,6 +97,34 @@ function cleanName(s) {
   });
   const pushLobby = c => { const r = rooms.get(c); if (r) io.to(r.host).emit('lobby', lobbyOf(r)); };
 
+
+  // ---------- Online rooms: every player is on their own device, anywhere. The server only shares names, scores and the seed. ----------
+  const orooms = new Map();   // code -> { host, status: 'lobby'|'playing'|'over', players: Map(socketId -> {id,name,score,final}), timer, push }
+  const MAX_ONLINE = 6;
+  const onView = r => ({
+    code: r.code, host: r.host, status: r.status,
+    players: [...r.players.values()].map(p => ({ id: p.id, name: p.name, score: p.score, final: p.final })),
+  });
+  const onPush = r => io.to('o:' + r.code).emit('on:lobby', onView(r));
+  const onPushSoon = r => { if (r.push) return; r.push = setTimeout(() => { r.push = null; onPush(r); }, 120); };   // many score updates per second -> batch them
+  function onFinish(r) {
+    if (r.status !== 'playing') return;
+    clearTimeout(r.timer); r.status = 'over';
+    const ranking = [...r.players.values()].map(p => ({ id: p.id, name: p.name, score: p.score })).sort((a, b) => b.score - a.score);
+    io.to('o:' + r.code).emit('on:result', { ranking });
+    onPush(r);
+  }
+  function onRemove(socket) {
+    const c = socket.data.oroom, r = orooms.get(c);
+    socket.data.oroom = null; socket.leave('o:' + c);
+    if (!r) return;
+    r.players.delete(socket.id);
+    if (!r.players.size) { clearTimeout(r.timer); clearTimeout(r.push); orooms.delete(c); return; }
+    if (r.host === socket.id) r.host = r.players.keys().next().value;       // the next player becomes host
+    if (r.status === 'playing' && [...r.players.values()].every(p => p.final)) onFinish(r);
+    onPush(r);
+  }
+
   io.on('connection', (socket) => {
     // ---- Laptop (game screen) ----
     socket.on('host:create', async (_, ack) => {
@@ -179,7 +207,60 @@ function cleanName(s) {
       if (s && s.connected) io.to(s.sock).volatile.emit('haptic', { ms: d.ms, big: !!d.big });
     });
 
+
+    // ---- Online rooms ----
+    const uniqueName = (r, raw) => {
+      let nm = cleanName(raw) || 'Player', base = nm, k = 2; const taken = new Set([...r.players.values()].map(p => p.name.toLowerCase()));
+      while (taken.has(nm.toLowerCase())) nm = base.slice(0, 12) + ' ' + k++;
+      return nm;
+    };
+    socket.on('on:create', (d, ack) => {
+      if (socket.data.oroom) onRemove(socket);
+      let c; do { c = code(); } while (orooms.has(c));
+      const r = { code: c, host: socket.id, status: 'lobby', players: new Map(), timer: null, push: null };
+      orooms.set(c, r);
+      r.players.set(socket.id, { id: socket.id, name: uniqueName(r, d && d.name), score: 0, final: false });
+      socket.data.oroom = c; socket.join('o:' + c);
+      ack && ack({ ok: true, code: c, id: socket.id });
+      onPush(r);
+    });
+    socket.on('on:join', (d, ack) => {
+      const c = String((d && d.code) || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4), r = orooms.get(c);
+      if (!r) return ack && ack({ ok: false, error: 'No room with that code. Check the code and try again.' });
+      if (r.status === 'playing') return ack && ack({ ok: false, error: 'That match has already started. Ask your friend to start the next one.' });
+      if (r.players.size >= MAX_ONLINE) return ack && ack({ ok: false, error: `That room is full (${MAX_ONLINE} players max).` });
+      if (socket.data.oroom) onRemove(socket);
+      r.players.set(socket.id, { id: socket.id, name: uniqueName(r, d && d.name), score: 0, final: false });
+      socket.data.oroom = c; socket.join('o:' + c);
+      ack && ack({ ok: true, code: c, id: socket.id });
+      onPush(r);
+    });
+    socket.on('on:start', d => {
+      const r = orooms.get(socket.data.oroom);
+      if (!r || r.host !== socket.id || r.status === 'playing' || r.players.size < 2) return;
+      const dur = Math.max(10, Math.min(180, Number(d && d.duration) || 60));
+      r.status = 'playing';
+      for (const p of r.players.values()) { p.score = 0; p.final = false; }
+      io.to('o:' + r.code).emit('on:start', { seed: (Math.random() * 1e9) | 0, duration: dur });
+      clearTimeout(r.timer); r.timer = setTimeout(() => onFinish(r), (dur + 3 + 10) * 1000);     // countdown + round + slack for slow connections
+      onPush(r);
+    });
+    socket.on('on:score', d => {
+      const r = orooms.get(socket.data.oroom); const p = r && r.players.get(socket.id);
+      if (!p || r.status !== 'playing') return;
+      p.score = Math.max(0, Math.min(99999, Math.floor(Number(d && d.score) || 0)));
+      onPushSoon(r);
+    });
+    socket.on('on:final', d => {
+      const r = orooms.get(socket.data.oroom); const p = r && r.players.get(socket.id);
+      if (!p || r.status !== 'playing') return;
+      p.score = Math.max(0, Math.min(99999, Math.floor(Number(d && d.score) || 0))); p.final = true;
+      if ([...r.players.values()].every(q => q.final)) onFinish(r); else onPushSoon(r);
+    });
+    socket.on('on:leave', () => onRemove(socket));
+
     socket.on('disconnect', () => {
+      if (socket.data.oroom) onRemove(socket);
       const c = socket.data.room;
       const r = rooms.get(c);
       if (!r) return;
