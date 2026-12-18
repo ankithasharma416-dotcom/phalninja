@@ -1,0 +1,13 @@
+{
+  "name": "swing-slice",
+  "version": "1.0.0",
+  "description": "Fruit-slicing game: your phone is the knife, your laptop is the screen",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "qrcode": "^1.5.3",
+    "selfsigned": "^2.4.1",
+    "socket.io": "^4.7.5"
+  }
+}

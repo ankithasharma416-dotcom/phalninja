@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swing Slice</title>
+<style>
+  :root { --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0c1c; cursor: none; font-family: var(--font); color: #f4f5ff; }
+  canvas { display: block; }
+
+  /* Pairing card: shown until a phone opens the link (or mouse mode is chosen), then it fades away */
+  #pairWrap { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; cursor: default;
+    transition: opacity .4s ease, transform .4s ease, visibility 0s linear 0s; }
+  #pairWrap.hide { opacity: 0; transform: scale(.97) translateY(10px); visibility: hidden; pointer-events: none;
+    transition: opacity .4s ease, transform .4s ease, visibility 0s linear .4s; }
+  #pair { width: min(780px, 100%); border-radius: 28px; padding: 34px 38px 26px; text-align: center;
+    background: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.14);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  .p-title { font-size: clamp(30px, 5vw, 54px); font-weight: 900; letter-spacing: .08em;
+    background: linear-gradient(90deg, #ff4d6d, #ffb703 55%, #6ee7ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .p-sub { margin: 6px 0 24px; opacity: .72; font-size: 17px; }
+  .p-body { display: flex; gap: 34px; align-items: center; justify-content: center; text-align: left; flex-wrap: wrap; }
+  .qrwrap { text-align: center; }
+  .qrwrap img { width: 190px; height: 190px; border-radius: 16px; background: #fff; padding: 8px; display: block; image-rendering: pixelated; }
+  .code { margin-top: 10px; font-size: 12px; letter-spacing: .3em; opacity: .6; font-weight: 700; }
+  .steps { margin: 0; padding: 0; list-style: none; counter-reset: s; max-width: 310px; display: grid; gap: 15px; }
+  .steps li { counter-increment: s; display: flex; gap: 12px; font-size: 15px; line-height: 1.45; opacity: .93; }
+  .steps li::before { content: counter(s); flex: 0 0 26px; height: 26px; border-radius: 50%; background: #ff4d6d; color: #fff;
+    font-weight: 800; display: grid; place-items: center; font-size: 13px; }
+  #mouseBtn { margin-top: 24px; background: transparent; color: rgba(244,245,255,.72); border: 1px solid rgba(255,255,255,.22);
+    border-radius: 99px; padding: 10px 20px; font: inherit; font-size: 14px; cursor: pointer; }
+  #mouseBtn:hover { background: rgba(255,255,255,.09); color: #fff; }
+
+  /* Small QR for inviting a second player once the first has joined */
+  #invite { position: fixed; left: 18px; bottom: 44px; display: flex; gap: 14px; align-items: center; padding: 12px 18px 12px 12px; border-radius: 20px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .4s, transform .4s; }
+  #invite.on { opacity: 1; transform: none; }
+  #invite img { width: 92px; height: 92px; border-radius: 10px; background: #fff; padding: 5px; image-rendering: pixelated; }
+  #invite b { display: block; font-size: 15px; margin-bottom: 3px; }
+  #invite span { font-size: 13px; opacity: .7; line-height: 1.35; display: block; max-width: 150px; }
+
+  #chip { position: fixed; right: 18px; bottom: 16px; display: flex; gap: 16px; font-size: 13px; font-weight: 700; padding: 8px 15px; border-radius: 99px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    opacity: 0; transition: opacity .4s; }
+  #chip.on { opacity: 1; }
+  #chip .pl { display: flex; align-items: center; }
+  #chip i { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--c, #4ade80); box-shadow: 0 0 10px var(--c, #4ade80); margin-right: 8px; }
+  #chip i.wait { background: transparent; border: 2px solid var(--c, #ffb703); box-shadow: none; }
+  #keys { position: fixed; left: 18px; bottom: 16px; font-size: 12px; opacity: .35; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="pairWrap">
+  <div id="pair">
+    <div class="p-title">SWING SLICE</div>
+    <div class="p-sub">Your phone is the knife. One player: solo. Two players: a 60-second duel.</div>
+    <div class="p-body">
+      <div class="qrwrap">
+        <img id="qr" alt="Scan to connect">
+        <div class="code" id="code">····</div>
+      </div>
+      <ol class="steps">
+        <li><span><b>Scan</b> the QR code with your phone camera and open the link</span></li>
+        <li><span><b>Type your name</b>, then tap “Enable motion sensors”</span></li>
+        <li><span><b>Point</b> the top of the phone at this screen, tap Recenter, then swing</span></li>
+      </ol>
+    </div>
+    <button id="mouseBtn">Play with mouse instead</button>
+  </div>
+</div>
+
+<div id="invite">
+  <img id="qr2" alt="Scan to join">
+  <div><b>Add Player 2</b><span>Scan to start a 60-second duel</span></div>
+</div>
+<div id="chip"></div>
+<div id="keys">M mute · F fullscreen</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const cv = $('c'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+
+  // ---------- Config ----------
+  const FONT = 'ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  const FRUITS = [
+    { e: '🍉', c: '#ff4d6d' }, { e: '🍎', c: '#e63946' }, { e: '🍊', c: '#ff9f1c' },
+    { e: '🍋', c: '#f4e04d' }, { e: '🍍', c: '#f9c74f' }, { e: '🍇', c: '#9b5de5' },
+    { e: '🍓', c: '#ff5d73' }, { e: '🥝', c: '#90be6d' }, { e: '🍑', c: '#ff8fa3' },
+  ];
+  const BOMB = { e: '💣', c: '#ffb703' };
+  const MAX_LIVES = 3;
+  const DUEL_SECONDS = Number(new URLSearchParams(location.search).get('t')) || 60;   // add ?t=20 to the address for a shorter duel
+  const BOMB_PENALTY = 5;
+  const PCOL = ['#ff4d6d', '#6ee7ff'];                    // player 1 pink, player 2 cyan
+  const PRGB = ['255,110,140', '110,225,255'];
+  const G = () => H * 1.5;                                 // gravity px/s^2
+  const SLICE_SPEED = () => H * 0.9;                       // blade speed (px/s) needed to cut: slow moves do nothing
+
+  // ---------- State ----------
+  let state = 'menu';                                      // menu | countdown | play | over
+  let mode = 'solo';                                       // solo | duel (the current or last round)
+  let best = Number(localStorage.getItem('swingSliceBest') || 0);
+  let now = 0, overAt = 0, countdownT = 0, duelT = 0, usedSlot = -1;
+  let play = [];                                           // arenas of the current round (1 for solo, 2 for duel)
+  let menuArena = null;                                    // holds the "slice me to start" fruit and its effects
+  let amb = [], gtexts = [], confetti = [];
+  const wins = [0, 0];
+  const players = [0, 1].map(() => ({ connected: false, ready: false, name: '', x: 0.5, y: 0.5 }));
+  const mouse = { x: 0.5, y: 0.5 };
+  let pending = 0, mouseMode = false, muted = false;
+  const connectedCount = () => players.filter(p => p.connected).length;
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function mulberry32(a) {                                 // small seeded random generator: same seed = same fruit sequence
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * DPR; cv.height = H * DPR;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    amb = [];
+    for (let i = 0; i < 14; i++) amb.push({ x: rand(0, W), y: rand(0, H), r: rand(0.04, 0.09) * Math.min(W, H), e: pick(FRUITS).e,
+      rot: rand(0, 6.28), vr: rand(-0.6, 0.6), vy: rand(12, 34), ph: rand(0, 6.28) });
+    if (menuArena) menuArena.w = W;
+    play.forEach((a, i) => { a.w = a.kind === 'duel' ? W / 2 : W; a.x = a.kind === 'duel' ? i * W / 2 : 0; });
+  }
+  addEventListener('resize', resize); resize();
+
+  // ---------- Audio (tiny synthesized sfx) ----------
+  let actx = null, noiseBuf = null;
+  function audio() {
+    if (!actx) {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (actx.state === 'suspended') actx.resume();
+  }
+  addEventListener('pointerdown', audio); addEventListener('keydown', audio); addEventListener('mousemove', audio, { once: true });
+  const live = () => actx && actx.state === 'running' && !muted;
+  function noise(dur, f0, f1, vol) {
+    if (!live()) return;
+    const s = actx.createBufferSource(); s.buffer = noiseBuf;
+    const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(f0, actx.currentTime); f.frequency.exponentialRampToValueAtTime(f1, actx.currentTime + dur);
+    const g = actx.createGain(); g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    s.connect(f); f.connect(g); g.connect(actx.destination); s.start(); s.stop(actx.currentTime + dur);
+  }
+  function tone(freq, dur, vol, type = 'sine', slideTo) {
+    if (!live()) return;
+    const o = actx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, actx.currentTime);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, actx.currentTime + dur);
+    const g = actx.createGain(); g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+  }
+  const sfx = {
+    whoosh: () => noise(0.18, 1800, 5000, 0.12),
+    slice: () => { noise(0.14, 3500, 900, 0.35); tone(520 + Math.random() * 200, 0.08, 0.08, 'triangle'); },
+    boom: () => { tone(120, 0.5, 0.5, 'sawtooth', 30); noise(0.5, 900, 80, 0.5); },
+    miss: () => tone(220, 0.25, 0.2, 'square', 110),
+    combo: () => { tone(660, 0.1, 0.15, 'triangle'); setTimeout(() => tone(990, 0.15, 0.15, 'triangle'), 80); },
+    tick: () => tone(880, 0.08, 0.12, 'square'),
+    go: () => { tone(660, 0.25, 0.2, 'square'); setTimeout(() => tone(1320, 0.25, 0.2, 'square'), 120); },
+    win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.25, 0.18, 'triangle'), i * 120)),
+  };
+
+  // ---------- Helpers ----------
+  function distToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+  function rr(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function txt(s, x, y, size, color = '#fff', weight = 800, align = 'center', base = 'middle') {
+    ctx.textAlign = align; ctx.textBaseline = base; ctx.fillStyle = color; ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillText(s, x, y);
+  }
+  function title(s, y, size) {
+    ctx.font = `900 ${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(s).width, g = ctx.createLinearGradient(W / 2 - w / 2, 0, W / 2 + w / 2, 0);
+    g.addColorStop(0, '#ff4d6d'); g.addColorStop(0.55, '#ffb703'); g.addColorStop(1, '#6ee7ff');
+    ctx.fillStyle = g; ctx.fillText(s, W / 2, y);
+  }
+  function emoji(e, x, y, r, rot, clipSide) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    if (clipSide) { ctx.beginPath(); ctx.rect(clipSide < 0 ? -r * 1.6 : 0, -r * 1.6, r * 1.6, r * 3.2); ctx.clip(); }
+    ctx.font = `${r * 2.1}px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(e, 0, r * 0.08);
+    ctx.restore();
+  }
+  const toast = (s, x, y, color = '#fff', size = 34) => gtexts.push({ s, x, y, color, size, life: 0.9, max: 0.9 });
+  let socket = null;
+  const buzz = (slot, ms, big) => { if (slot >= 0 && socket) socket.emit('haptic', { slot, ms, big }); };
+
+  // ---------- Blade: a knife that follows one controller ----------
+  class Blade {
+    constructor(src) {
+      this.src = src; const p = src();
+      this.nx = this.pnx = p.x; this.ny = this.pny = p.y;
+      this.speed = 0; this.active = false; this.trail = [];
+    }
+    update(dt, canSlice) {
+      const p = this.src(); this.pnx = this.nx; this.pny = this.ny;
+      const k = 1 - Math.exp(-dt * 40);
+      this.nx += (p.x - this.nx) * k; this.ny += (p.y - this.ny) * k;
+      // speed measured against the full screen so a half-width duel arena needs the same swing as solo
+      const inst = Math.hypot((this.nx - this.pnx) * W, (this.ny - this.pny) * H) / Math.max(dt, 0.001);
+      this.speed += (inst - this.speed) * 0.5;
+      const was = this.active;
+      this.active = canSlice && this.speed > SLICE_SPEED();
+      if (this.active && !was) sfx.whoosh();
+      this.trail.push({ nx: this.nx, ny: this.ny, t: now, a: this.active });
+      while (this.trail.length && now - this.trail[0].t > 0.22) this.trail.shift();
+    }
+  }
+
+  // ---------- Arena: one playing field (full screen for solo, one half for each duel player) ----------
+  class Arena {
+    constructor({ x, w, kind, owner, seed, blades }) {
+      this.x = x; this.w = w; this.kind = kind; this.owner = owner; this.blades = blades;
+      this.name = owner >= 0 ? players[owner].name : '';
+      this.rng = mulberry32(seed || 1);                    // used only for spawning, so both duel arenas get identical fruit
+      this.objs = []; this.halves = []; this.parts = []; this.texts = []; this.slashes = []; this.queue = [];
+      this.score = 0; this.lives = MAX_LIVES; this.combo = 0; this.lastSliceAt = -9;
+      this.t = 0; this.spawnT = 0.5; this.shake = 0; this.flash = 0; this.flashColor = '255,255,255'; this.phase = 'idle';
+    }
+    baseR() { return Math.min(this.w, H) * 0.075; }
+    addText(s, x, y, color = '#fff', size = 34) { this.texts.push({ s, x, y, color, size, life: 0.9, max: 0.9 }); }
+
+    launch(bomb) {
+      const r = this.baseR() * (bomb ? 0.95 : 0.9 + this.rng() * 0.25);
+      const x = this.w * (0.12 + this.rng() * 0.76), y = H + r;
+      const apex = H * (0.55 + this.rng() * 0.33);
+      const vy = -Math.sqrt(2 * G() * apex), t = -vy / G();
+      const targetX = this.w * (0.2 + this.rng() * 0.6);
+      const f = bomb ? BOMB : FRUITS[Math.floor(this.rng() * FRUITS.length)];
+      this.objs.push({ x, y, vx: (targetX - x) / (2 * t), vy, r, f, rot: this.rng() * 6.28, vr: this.rng() * 8 - 4, bomb });
+    }
+    spawnWave() {
+      const duel = this.kind === 'duel';
+      const diff = duel ? Math.min(1, this.t / DUEL_SECONDS) : Math.min(1, this.score / 90);   // duel gets harder with time, not score, so it stays fair
+      const n = 1 + Math.floor(this.rng() * (1 + diff * 3));
+      const r1 = this.rng(), r2 = this.rng();
+      const bombAllowed = duel ? this.t > 5 : this.score >= 4;
+      const bombIdx = (bombAllowed && r1 < (duel ? 0.10 : 0.12) + diff * 0.16) ? Math.floor(r2 * n) : -1;
+      for (let i = 0; i < n; i++) this.queue.push({ at: this.t + i * 0.12, bomb: i === bombIdx });
+      this.spawnT = (1.25 - diff * 0.6) * (0.8 + this.rng() * 0.4);
+    }
+
+    update(dt, phase) {
+      this.phase = phase;
+      const moves = phase === 'play' || phase === 'menu' || phase === 'watch';
+      const canSlice = phase === 'play' || phase === 'menu';
+      if (moves) for (const b of this.blades) b.update(dt, canSlice);
+
+      if (phase === 'play') {
+        this.t += dt; this.spawnT -= dt;
+        if (this.spawnT <= 0) this.spawnWave();
+        while (this.queue.length && this.queue[0].at <= this.t) this.launch(this.queue.shift().bomb);
+      }
+
+      for (const o of this.objs) {
+        if (o.start) { o.bob = (o.bob || 0) + dt; o.rot = Math.sin(o.bob * 2) * 0.12; continue; }
+        o.vy += G() * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.rot += o.vr * dt;
+        if (o.y - o.r > H && o.vy > 0) {
+          o.dead = true;
+          if (!o.bomb && phase === 'play' && this.kind === 'solo') {          // misses only cost lives in solo
+            this.lives--; sfx.miss(); buzz(this.owner, 80); this.flash = 0.25; this.flashColor = '255,60,60';
+            this.addText('MISS', Math.max(40, Math.min(this.w - 40, o.x)), H - 60, '#ff6b6b', 34);
+            if (this.lives <= 0) gameOverSolo();
+          }
+        }
+      }
+
+      if (canSlice) {
+        for (const b of this.blades) {
+          if (!b.active) continue;
+          const ax = b.pnx * this.w, ay = b.pny * H, bx = b.nx * this.w, by = b.ny * H;
+          const dl = Math.hypot(bx - ax, by - ay) || 1, dx = (bx - ax) / dl, dy = (by - ay) / dl;
+          for (const o of this.objs) {
+            if (o.dead) continue;
+            if (distToSeg(o.x, o.y, ax, ay, bx, by) <= o.r * 0.95) this.handleSlice(o, dx, dy, b);
+          }
+        }
+      }
+      this.objs = this.objs.filter(o => !o.dead);
+
+      for (const h of this.halves) { h.vy += G() * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; h.life -= dt; }
+      this.halves = this.halves.filter(h => h.life > 0 && h.y - h.r < H + 50);
+      for (const p of this.parts) { p.vy += G() * 0.7 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+      this.parts = this.parts.filter(p => p.life > 0);
+      for (const s of this.slashes) s.life -= dt;
+      this.slashes = this.slashes.filter(s => s.life > 0);
+      for (const t of this.texts) { t.life -= dt; t.y -= 40 * dt; }
+      this.texts = this.texts.filter(t => t.life > 0);
+      this.shake = Math.max(0, this.shake - dt * 40); this.flash = Math.max(0, this.flash - dt * 2);
+    }
+
+    sliceObj(o, dirx, diry, blade) {
+      const boost = Math.min(1.6, blade.speed / (H * 1.5));
+      const nx = -diry, ny = dirx;                         // halves fly apart across the cut
+      for (const side of [-1, 1]) {
+        this.halves.push({ x: o.x, y: o.y, r: o.r, f: o.f, side, rot: o.rot, vr: o.vr + side * rand(2, 5),
+          vx: o.vx * 0.5 + nx * side * rand(140, 260) * (0.6 + boost), vy: o.vy * 0.5 + ny * side * rand(140, 260) * (0.6 + boost), life: 1.4 });
+      }
+      const n = o.bomb ? 38 : 18;
+      for (let i = 0; i < n; i++) {
+        const a = rand(0, 6.28), s = rand(80, o.bomb ? 700 : 420);
+        this.parts.push({ x: o.x, y: o.y, vx: Math.cos(a) * s + dirx * 120, vy: Math.sin(a) * s + diry * 120 - 60,
+          r: rand(2.5, o.bomb ? 7 : 6), c: o.bomb ? pick(['#ffb703', '#fb8500', '#fff', '#e63946']) : o.f.c, life: rand(0.4, 0.9), max: 0.9 });
+      }
+      this.slashes.push({ x: o.x, y: o.y, dx: dirx, dy: diry, len: o.r * 2.6, life: 0.2 });
+    }
+
+    handleSlice(o, dirx, diry, blade) {
+      o.dead = true;
+      this.sliceObj(o, dirx, diry, blade);
+      if (o.start) { beginRound(); return; }
+      if (o.bomb) {
+        sfx.boom(); buzz(this.owner, 450, true); this.shake = 22; this.flash = 0.8; this.flashColor = '255,140,0';
+        if (this.kind === 'solo' && this.phase === 'play') { this.addText('BOOM!', o.x, o.y, '#ffb703', 56); gameOverSolo(); }
+        else if (this.kind === 'duel') {
+          const lost = Math.min(BOMB_PENALTY, this.score); this.score -= lost;
+          this.addText(lost ? `BOMB  -${lost}` : 'BOMB!', o.x, o.y, '#ffb703', 44);
+        }
+        return;
+      }
+      sfx.slice(); buzz(this.owner, 22);
+      if (this.phase !== 'play') return;
+      this.combo = (now - this.lastSliceAt < 0.28) ? this.combo + 1 : 1;
+      this.lastSliceAt = now;
+      let pts = 1;
+      if (this.combo >= 3) {
+        pts += this.combo; this.addText(`COMBO x${this.combo}!  +${this.combo}`, o.x, o.y - o.r - 10, '#ffd166', 40);
+        sfx.combo(); buzz(this.owner, 40);
+      }
+      this.score += pts;
+    }
+
+    draw() {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(this.x, 0, this.w, H); ctx.clip();
+      ctx.translate(this.x, 0);
+      if (this.shake > 0) ctx.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
+
+      for (const p of this.parts) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      for (const h of this.halves) { ctx.globalAlpha = Math.min(1, h.life * 1.5); emoji(h.f.e, h.x, h.y, h.r, h.rot, h.side); }
+      ctx.globalAlpha = 1;
+      for (const o of this.objs) {
+        if (o.start) {
+          const gl = ctx.createRadialGradient(o.x, o.y, o.r * 0.6, o.x, o.y, o.r * 2.1);
+          gl.addColorStop(0, 'rgba(255,77,109,.35)'); gl.addColorStop(1, 'rgba(255,77,109,0)');
+          ctx.fillStyle = gl; ctx.fillRect(o.x - o.r * 2.2, o.y - o.r * 2.2, o.r * 4.4, o.r * 4.4);
+        }
+        emoji(o.f.e, o.x, o.y, o.r, o.rot);
+      }
+      for (const s of this.slashes) {
+        const a = Math.max(0, s.life / 0.2), l = s.len * (1.2 - a * 0.4);
+        ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 3 + 4 * a; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(s.x - s.dx * l, s.y - s.dy * l); ctx.lineTo(s.x + s.dx * l, s.y + s.dy * l); ctx.stroke();
+      }
+      if (this.phase !== 'idle') this.drawBlades();
+      for (const t of this.texts) {
+        ctx.globalAlpha = Math.min(1, t.life / (t.max * 0.5)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `800 ${t.size}px ${FONT}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)';
+        ctx.strokeText(t.s, t.x, t.y); ctx.fillStyle = t.color; ctx.fillText(t.s, t.x, t.y);
+      }
+      ctx.globalAlpha = 1;
+      if (this.flash > 0) { ctx.fillStyle = `rgba(${this.flashColor},${this.flash * 0.45})`; ctx.fillRect(0, 0, this.w, H); }
+      ctx.restore();
+    }
+
+    drawBlades() {
+      for (const b of this.blades) {
+        const tint = this.kind === 'duel' && this.owner >= 0 ? PRGB[this.owner] : '120,220,255';
+        const tr = b.trail;
+        if (tr.length > 1) {
+          for (let pass = 0; pass < 2; pass++) {
+            for (let i = 1; i < tr.length; i++) {
+              const a = tr[i - 1], c = tr[i], age = 1 - (now - c.t) / 0.22;
+              if (age <= 0) continue;
+              ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.nx * this.w, a.ny * H); ctx.lineTo(c.nx * this.w, c.ny * H);
+              if (pass === 0) { ctx.strokeStyle = c.a ? `rgba(${tint},${age * 0.38})` : `rgba(255,255,255,${age * 0.06})`; ctx.lineWidth = (c.a ? 26 : 10) * age; }
+              else { ctx.strokeStyle = c.a ? `rgba(255,255,255,${age})` : `rgba(255,255,255,${age * 0.25})`; ctx.lineWidth = (c.a ? 8 : 3) * age; }
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.beginPath(); ctx.arc(b.nx * this.w, b.ny * H, b.active ? 11 : 9, 0, 6.283);
+        ctx.strokeStyle = b.active ? '#fff' : (this.kind === 'duel' ? `rgb(${tint})` : 'rgba(255,255,255,.7)'); ctx.lineWidth = 2; ctx.stroke();
+        if (b.active) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fill(); }
+      }
+    }
+  }
+
+  menuArena = new Arena({ x: 0, w: W, kind: 'menu', owner: -1, seed: 1, blades: [] });
+
+  // ---------- Round flow ----------
+  function setState(s) { state = s; updateUI(); }
+  function startable() {
+    const c = connectedCount();
+    if (c === 0) return mouseMode;
+    if (c === 1) return true;
+    return players.every(p => p.connected && p.ready);
+  }
+  function beginRound() {
+    const rdy = players.filter(p => p.connected && p.ready).length;
+    if (connectedCount() === 2 && rdy === 2) startDuel(); else startSolo();
+  }
+  function startSolo() {
+    mode = 'solo';
+    usedSlot = players.findIndex(p => p.connected && p.ready);
+    if (usedSlot < 0) usedSlot = players.findIndex(p => p.connected);
+    const src = usedSlot >= 0 && players[usedSlot].ready ? () => players[usedSlot] : () => mouse;
+    play = [new Arena({ x: 0, w: W, kind: 'solo', owner: usedSlot, seed: (Math.random() * 1e9) | 0, blades: [new Blade(src)] })];
+    setState('play');
+  }
+  function startDuel() {
+    mode = 'duel'; usedSlot = -1;
+    const seed = (Math.random() * 1e9) | 0;                 // both arenas share the seed => identical fruit for both players
+    play = [0, 1].map(i => new Arena({ x: i * W / 2, w: W / 2, kind: 'duel', owner: i, seed, blades: [new Blade(() => players[i])] }));
+    countdownT = 3; duelT = DUEL_SECONDS; lastTick = 4;
+    setState('countdown');
+  }
+  function gameOverSolo() {
+    overAt = now;
+    if (play[0].score > best) { best = play[0].score; localStorage.setItem('swingSliceBest', best); }
+    setState('over');
+  }
+  function endDuel() {
+    overAt = now;
+    const s0 = play[0].score, s1 = play[1].score, winner = s0 === s1 ? -1 : (s0 > s1 ? 0 : 1);
+    if (winner >= 0) wins[winner]++;
+    spawnConfetti(winner); sfx.win();
+    setState('over');
+  }
+  function abort(msg) {
+    play = []; setState('menu'); toast(msg, W / 2, H * 0.4, '#ff9aa8', 30);
+  }
+  function checkAbort() {
+    if (state !== 'play' && state !== 'countdown') return;
+    if (mode === 'duel' && !(players[0].connected && players[1].connected)) abort('A player left the duel');
+    else if (mode === 'solo' && usedSlot >= 0 && !players[usedSlot].connected) abort('Controller disconnected');
+  }
+  function spawnConfetti(winner) {
+    const x0 = winner < 0 ? 0 : play[winner].x, w = winner < 0 ? W : play[winner].w;
+    for (let i = 0; i < 100; i++) confetti.push({ x: x0 + rand(0, w), y: rand(-H * 0.4, 0), vx: rand(-60, 60), vy: rand(120, 320), rot: rand(0, 6.28),
+      vr: rand(-6, 6), c: pick(['#ff4d6d', '#ffb703', '#6ee7ff', '#9b5de5', '#90be6d', '#fff']), s: rand(6, 12), life: rand(3, 5) });
+  }
+
+  // ---------- Menu blades: both players' knives, full screen, used to slice the start fruit ----------
+  let menuKey = '';
+  function syncMenuBlades() {
+    const srcs = [], keys = [];
+    players.forEach((p, i) => { if (p.connected) { srcs.push(() => players[i]); keys.push('p' + i); } });
+    const c = players.findIndex(p => p.connected);
+    if (mouseMode || (connectedCount() === 1 && !players[c].ready)) { srcs.push(() => mouse); keys.push('m'); }
+    const key = keys.join(',');
+    if (key !== menuKey) { menuKey = key; menuArena.blades = srcs.map(s => new Blade(s)); }
+  }
+
+  // ---------- UI (pairing card, invite card, player chip) ----------
+  function updateUI() {
+    const cc = connectedCount();
+    $('pairWrap').classList.toggle('hide', mouseMode || cc > 0 || pending > 0);
+    $('invite').classList.toggle('on', !mouseMode && cc === 1 && (state === 'menu' || state === 'over'));
+    let html = '';
+    players.forEach((p, i) => {
+      if (p.connected) html += `<span class="pl"><i class="${p.ready ? '' : 'wait'}" style="--c:${PCOL[i]}"></i>${esc(p.name)}</span>`;
+    });
+    if (!html && pending > 0) html = '<span class="pl"><i class="wait"></i>Someone is joining…</span>';
+    if (!html && mouseMode) html = '<span class="pl">🖱 Mouse mode</span>';
+    $('chip').innerHTML = html; $('chip').classList.toggle('on', !!html);
+  }
+
+  // ---------- Networking ----------
+  socket = io();
+  socket.on('connect', () => {
+    players.forEach(p => { p.connected = false; p.ready = false; });
+    pending = 0; updateUI();
+    socket.emit('host:create', null, ({ code, qr }) => { $('code').textContent = 'ROOM ' + code; $('qr').src = qr; $('qr2').src = qr; });
+  });
+  socket.on('lobby', L => {
+    L.players.forEach((p, i) => {
+      const pl = players[i];
+      if (!p) { pl.connected = false; pl.ready = false; return; }
+      const justReady = p.ready && !pl.ready;
+      pl.connected = p.connected; pl.ready = p.ready; pl.name = p.name;
+      if (justReady) toast(`${p.name} is ready!`, W / 2, H * 0.4, PCOL[i], 32);
+    });
+    pending = L.pending;
+    checkAbort(); updateUI();
+  });
+  socket.on('aim', d => { const p = players[d.slot]; if (p) { p.x = d.x; p.y = d.y; } });
+  socket.on('action', d => {
+    const p = players[d.slot];
+    if (p && d.type === 'recenter') { p.x = 0.5; p.y = 0.5; toast('Recentered', W / 2, H * 0.4, PCOL[d.slot], 28); }
+  });
+
+  $('mouseBtn').addEventListener('click', () => { mouseMode = true; updateUI(); });
+  addEventListener('mousemove', e => { mouse.x = e.clientX / W; mouse.y = e.clientY / H; });
+  addEventListener('keydown', e => {
+    if (e.code === 'Space' && (state === 'menu' || state === 'over') && startable()) beginRound();
+    if (e.code === 'KeyM') { muted = !muted; toast(muted ? 'Sound off' : 'Sound on', W / 2, H * 0.4, '#fff', 28); }
+    if (e.code === 'KeyF') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+  });
+
+  // ---------- Update ----------
+  let lastTick = 4;
+  function update(dt) {
+    now += dt;
+    for (const a of amb) { a.y -= a.vy * dt; a.rot += a.vr * dt; a.ph += dt; if (a.y < -a.r * 2) { a.y = H + a.r * 2; a.x = rand(0, W); } }
+    for (const c of confetti) { c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt; c.life -= dt; }
+    confetti = confetti.filter(c => c.life > 0 && c.y < H + 30);
+    for (const t of gtexts) { t.life -= dt; t.y -= 40 * dt; }
+    gtexts = gtexts.filter(t => t.life > 0);
+
+    if (state === 'countdown') {
+      countdownT -= dt;
+      const n = Math.ceil(countdownT);
+      if (n < lastTick && n > 0) { lastTick = n; sfx.tick(); }
+      if (countdownT <= 0) { setState('play'); sfx.go(); toast('SLICE!', W / 2, H * 0.45, '#ffd166', 72); }
+    } else if (state === 'play' && mode === 'duel') {
+      duelT -= dt;
+      if (duelT <= 0) endDuel();
+    }
+
+    // the "slice me" fruit on the menu and after a round
+    const wantStart = (state === 'menu' || (state === 'over' && now - overAt > 1.1)) && startable();
+    const has = menuArena.objs.some(o => o.start);
+    if (wantStart && !has) {
+      const inMenu = state === 'menu';
+      menuArena.objs.push({ start: true, x: W / 2, y: H * (inMenu ? 0.58 : 0.76), r: Math.min(W, H) * (inMenu ? 0.12 : 0.095), f: FRUITS[0], rot: 0, vr: 0 });
+    }
+    if (!wantStart && has) menuArena.objs = menuArena.objs.filter(o => !o.start);
+    syncMenuBlades();
+
+    menuArena.update(dt, state === 'menu' || state === 'over' ? 'menu' : 'idle');
+    const phase = state === 'play' ? 'play' : state === 'countdown' ? 'watch' : 'idle';
+    for (const a of play) a.update(dt, phase);
+  }
+
+  // ---------- Draw ----------
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#171a3a'); g.addColorStop(1, '#090a18');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    let b = ctx.createRadialGradient(W * 0.15, H * 0.1, 0, W * 0.15, H * 0.1, W * 0.6);
+    b.addColorStop(0, 'rgba(255,77,109,.16)'); b.addColorStop(1, 'rgba(255,77,109,0)');
+    ctx.fillStyle = b; ctx.fillRect(0, 0, W, H);
+    b = ctx.createRadialGradient(W * 0.9, H * 0.95, 0, W * 0.9, H * 0.95, W * 0.6);
+    b.addColorStop(0, 'rgba(110,231,255,.14)'); b.addColorStop(1, 'rgba(110,231,255,0)');
+    ctx.fillStyle = b; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 0.04; ctx.fillStyle = '#fff';
+    for (let x = 0; x < W; x += 96) ctx.fillRect(x, 0, 2, H);
+    ctx.globalAlpha = 1;
+    const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawAmbient() {
+    if (state === 'play' || state === 'countdown') return;
+    ctx.globalAlpha = 0.13;
+    for (const a of amb) emoji(a.e, a.x + Math.sin(a.ph) * 18, a.y, a.r, a.rot);
+    ctx.globalAlpha = 1;
+  }
+
+  function powerBar(cx, w, p) {
+    const bx = cx - w / 2, by = H - 26;
+    ctx.fillStyle = 'rgba(255,255,255,.1)'; rr(bx, by, w, 7, 4); ctx.fill();
+    ctx.fillStyle = p >= 1 ? '#7be0ff' : 'rgba(255,255,255,.4)'; rr(bx, by, Math.max(7, w * p), 7, 4); ctx.fill();
+  }
+
+  function drawSoloHUD() {
+    const a = play[0]; if (!a) return;
+    const pad = Math.max(24, W * 0.024), u = H * 0.01;
+    txt('SCORE', pad, pad + 4, Math.max(11, u * 1.7), 'rgba(255,255,255,.5)', 800, 'left');
+    txt(String(a.score), pad - 2, pad + 4 + Math.max(40, u * 6.5), Math.max(48, u * 8.5), '#fff', 900, 'left');
+    txt('BEST ' + best, pad, pad + 4 + Math.max(40, u * 6.5) + Math.max(36, u * 5), Math.max(13, u * 2), 'rgba(255,255,255,.5)', 700, 'left');
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = `${Math.max(26, u * 4.5)}px ${EMOJI_FONT}`; ctx.fillStyle = '#fff';
+    let s = ''; for (let i = 0; i < MAX_LIVES; i++) s += (i < a.lives ? '❤️' : '🖤') + ' ';
+    ctx.fillText(s.trim(), W - pad, pad + Math.max(16, u * 3));
+    powerBar(W / 2, Math.min(220, W * 0.25), Math.min(1, (a.blades[0] ? a.blades[0].speed : 0) / SLICE_SPEED()));
+  }
+
+  function drawDuelHUD() {
+    const pad = Math.max(22, W * 0.02), u = H * 0.01;
+    ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(W / 2 - 1, 0, 2, H);
+    if (state === 'play') {
+      const secs = Math.max(0, Math.ceil(duelT)), mm = Math.floor(secs / 60), ss = String(secs % 60).padStart(2, '0');
+      const hot = secs <= 10;
+      rr(W / 2 - 62, pad - 8, 124, 52, 26); ctx.fillStyle = 'rgba(8,9,20,.7)'; ctx.fill();
+      txt(`${mm}:${ss}`, W / 2, pad + 18, 32, hot ? '#ff6b6b' : '#fff', 900);
+    }
+    play.forEach((a, i) => {
+      const right = i === 1, x = right ? a.x + a.w - pad : a.x + pad, al = right ? 'right' : 'left';
+      txt(a.name, x, pad + 8, Math.max(16, u * 2.6), PCOL[i], 800, al);
+      txt(String(a.score), x - (right ? 0 : 2), pad + 8 + Math.max(46, u * 7.5), Math.max(54, u * 10), '#fff', 900, al);
+      powerBar(a.x + a.w / 2, Math.min(170, a.w * 0.32), Math.min(1, (a.blades[0] ? a.blades[0].speed : 0) / SLICE_SPEED()));
+    });
+  }
+
+  function drawCountdown() {
+    txt('GET READY', W / 2, H * 0.18, Math.max(18, H * 0.03), 'rgba(255,255,255,.75)', 800);
+    txt(String(Math.max(1, Math.ceil(countdownT))), W / 2, H * 0.44, Math.min(H * 0.3, 230), '#fff', 900);
+    play.forEach((a, i) => txt(a.name, a.x + a.w / 2, H * 0.68, Math.max(24, H * 0.05), PCOL[i], 900));
+    txt('VS', W / 2, H * 0.68, Math.max(16, H * 0.03), 'rgba(255,255,255,.55)', 800);
+  }
+
+  function menuMessage() {
+    const c = connectedCount(), rdy = players.filter(p => p.connected && p.ready).length;
+    if (c === 0) return mouseMode ? 'Move your mouse fast across the fruit to cut' : '';
+    if (c === 1) return rdy ? 'Point at the screen, tap Recenter, then swing fast to cut' : 'Tap “Enable motion sensors” on your phone';
+    return rdy === 2 ? `DUEL  ·  ${players[0].name}  vs  ${players[1].name}  ·  ${DUEL_SECONDS} seconds` : 'Waiting for both players to enable motion sensors';
+  }
+
+  function drawMenu() {
+    title('SWING SLICE', H * 0.15, Math.min(W * 0.1, H * 0.15));
+    const msg = menuMessage();
+    txt(msg, W / 2, H * 0.25, Math.max(16, H * 0.028), 'rgba(255,255,255,.78)', 600);
+    if (connectedCount() === 1) txt('Want a duel? Scan the small QR code to add a second player.', W / 2, H * 0.31, Math.max(13, H * 0.021), 'rgba(255,255,255,.45)', 600);
+    else if (best && connectedCount() < 2) txt('Best  ' + best, W / 2, H * 0.31, Math.max(15, H * 0.024), 'rgba(255,255,255,.45)', 700);
+    const sf = menuArena.objs.find(o => o.start);
+    if (sf) txt(connectedCount() === 2 ? 'Slice the watermelon to start the duel' : 'Slice the watermelon to start', W / 2, sf.y + sf.r + Math.max(34, H * 0.05), Math.max(18, H * 0.03), '#ffd166', 800);
+  }
+
+  function card(cx, cy, cw, ch) {
+    rr(cx, cy, cw, ch, 26); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+
+  function drawOver() {
+    ctx.fillStyle = 'rgba(8,9,20,.55)'; ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawOverCard() {
+    if (mode === 'duel' && play.length === 2) {
+      const s0 = play[0].score, s1 = play[1].score, win = s0 === s1 ? -1 : (s0 > s1 ? 0 : 1);
+      const cw = Math.min(580, W * 0.88), ch = Math.min(310, H * 0.46), cx = W / 2 - cw / 2, cy = H * 0.07;
+      card(cx, cy, cw, ch);
+      txt(win < 0 ? "IT'S A DRAW" : `🏆 ${play[win].name} wins!`, W / 2, cy + ch * 0.16, Math.min(40, ch * 0.14), win < 0 ? '#fff' : '#ffd166', 900);
+      [0, 1].forEach(i => {
+        const x = W / 2 + (i === 0 ? -1 : 1) * cw * 0.25, mine = win === i || win < 0;
+        txt(play[i].name, x, cy + ch * 0.4, Math.min(22, ch * 0.075), PCOL[i], 800);
+        txt(String(play[i].score), x, cy + ch * 0.64, Math.min(80, ch * 0.27), mine ? '#fff' : 'rgba(255,255,255,.5)', 900);
+      });
+      txt('VS', W / 2, cy + ch * 0.62, Math.min(20, ch * 0.07), 'rgba(255,255,255,.4)', 800);
+      txt(`Series   ${wins[0]} – ${wins[1]}`, W / 2, cy + ch * 0.88, Math.min(18, ch * 0.06), 'rgba(255,255,255,.55)', 700);
+    } else if (play[0]) {
+      const sc = play[0].score, cw = Math.min(460, W * 0.8), ch = Math.min(250, H * 0.36), cx = W / 2 - cw / 2, cy = H * 0.12;
+      card(cx, cy, cw, ch);
+      txt('GAME OVER', W / 2, cy + ch * 0.2, Math.min(44, ch * 0.18), '#ff6b6b', 900);
+      txt(String(sc), W / 2, cy + ch * 0.5, Math.min(86, ch * 0.34), '#fff', 900);
+      txt(sc >= best && sc > 0 ? '★ New best!' : 'Best ' + best, W / 2, cy + ch * 0.8, Math.min(22, ch * 0.09), sc >= best && sc > 0 ? '#ffd166' : 'rgba(255,255,255,.55)', 800);
+    }
+    const sf = menuArena.objs.find(o => o.start);
+    if (sf && now - overAt > 1.1) {
+      txt(mode === 'duel' ? 'Slice for a rematch (or press Space)' : 'Slice to play again (or press Space)', W / 2, sf.y + sf.r + Math.max(34, H * 0.05), Math.max(18, H * 0.03), '#ffd166', 800);
+    }
+  }
+
+  function draw() {
+    ctx.save();
+    drawBackground();
+    drawAmbient();
+    for (const a of play) a.draw();
+    if (state === 'over') drawOver();
+    menuArena.draw();
+
+    if (state === 'play' || state === 'countdown') { if (mode === 'duel') drawDuelHUD(); else drawSoloHUD(); }
+    if (state === 'countdown') drawCountdown();
+    if (state === 'menu') drawMenu();
+    if (state === 'over') drawOverCard();
+
+    for (const c of confetti) {
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.fillStyle = c.c; ctx.fillRect(-c.s / 2, -c.s / 4, c.s, c.s / 2); ctx.restore();
+    }
+    for (const t of gtexts) {
+      ctx.globalAlpha = Math.min(1, t.life / (t.max * 0.5)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `800 ${t.size}px ${FONT}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)';
+      ctx.strokeText(t.s, t.x, t.y); ctx.fillStyle = t.color; ctx.fillText(t.s, t.x, t.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    update(dt); draw();
+    requestAnimationFrame(frame);
+  }
+  updateUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

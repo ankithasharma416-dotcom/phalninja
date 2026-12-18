@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0c1c">
+<title>Swing Slice - Knife</title>
+<style>
+  :root {
+    --bg: #0b0c1c; --line: rgba(255,255,255,.09); --accent: #ff4d6d; --cyan: #6ee7ff;
+    --text: #f4f5ff; --muted: rgba(244,245,255,.62);
+    --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--text);
+    font-family: var(--font); touch-action: manipulation; }
+  body {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: calc(env(safe-area-inset-top) + 16px) 22px calc(env(safe-area-inset-bottom) + 20px);
+    background: radial-gradient(120% 60% at 50% -5%, #2a2d68 0%, rgba(42,45,104,0) 62%), var(--bg);
+  }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .brand { font-weight: 900; letter-spacing: .16em; font-size: 13px; }
+  .pill { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 600; padding: 7px 13px; border-radius: 99px; max-width: 60%;
+    background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  .pill span#pillText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #ffb703; }
+  .pill.ok .dot { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
+  .pill.bad .dot { background: #ff6b6b; }
+
+  main { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .screen { display: none; flex-direction: column; align-items: center; gap: 18px; width: 100%; max-width: 380px; text-align: center; }
+  .screen.on { display: flex; }
+
+  .hero { font-size: 92px; line-height: 1; filter: drop-shadow(0 10px 30px rgba(255,77,109,.45)); }
+  h1 { margin: 0; font-size: 26px; font-weight: 800; }
+  p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .err { color: #ff9aa8; font-size: 14px; min-height: 20px; }
+
+  input[type=text] { width: 100%; padding: 17px 16px; border-radius: 18px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08);
+    color: var(--text); font: inherit; font-size: 18px; font-weight: 700; text-align: center; outline: none;
+    -webkit-user-select: text; user-select: text; }
+  input[type=text]:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(110,231,255,.18); }
+
+  .btn { width: 100%; border: 0; border-radius: 20px; padding: 19px; font: inherit; font-size: 18px; font-weight: 800; color: #fff;
+    background: linear-gradient(135deg, #ff4d6d, #ff7a45); box-shadow: 0 12px 30px rgba(255,77,109,.35); }
+  .btn:active { transform: scale(.98); }
+  .btn.ghost { background: rgba(255,255,255,.08); box-shadow: none; border: 1px solid var(--line); font-size: 16px; padding: 15px; }
+
+  .spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.15); border-top-color: var(--cyan); animation: sp 0.9s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+
+  /* aim pad */
+  .pad { position: relative; width: min(64vw, 250px); aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle, rgba(110,231,255,.10), rgba(110,231,255,0) 70%); border: 1px solid var(--line); }
+  .pad::before, .pad::after { content: ""; position: absolute; background: var(--line); }
+  .pad::before { left: 50%; top: 8%; bottom: 8%; width: 1px; }
+  .pad::after { top: 50%; left: 8%; right: 8%; height: 1px; }
+  .ring2 { position: absolute; inset: 24%; border-radius: 50%; border: 1px dashed var(--line); }
+  .aim { position: absolute; left: 50%; top: 50%; font-size: 38px; will-change: transform; transform: translate(-50%, -50%); }
+
+  .power { width: 100%; }
+  .bar { height: 12px; border-radius: 99px; background: rgba(255,255,255,.09); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: rgba(255,255,255,.55); transition: background .1s; }
+  .bar.hot i { background: linear-gradient(90deg, #6ee7ff, #b8f4ff); box-shadow: 0 0 16px #6ee7ff; }
+  .plabel { margin-top: 8px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+  .bar.hot + .plabel { color: var(--cyan); }
+
+  .set { width: 100%; display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+  .set .row { display: flex; justify-content: space-between; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+
+  #glow { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+  #glow.cut { box-shadow: inset 0 0 90px 14px rgba(110,231,255,.5); }
+  #glow.bomb { box-shadow: inset 0 0 130px 36px rgba(255,90,60,.75); }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">SWING SLICE</div>
+    <div class="pill" id="pill"><span class="dot" id="pillDot"></span><span id="pillText">Connecting…</span></div>
+  </header>
+
+  <main>
+    <!-- 1. connecting -->
+    <section class="screen on" id="sConnecting">
+      <div class="spin"></div>
+      <p>Connecting to your laptop…</p>
+    </section>
+
+    <!-- 2. enter your name -->
+    <section class="screen" id="sName">
+      <div class="hero">🔪</div>
+      <h1>Who's slicing?</h1>
+      <p id="nameHint">Enter your name to join the game.</p>
+      <input type="text" id="nameInput" maxlength="14" placeholder="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go">
+      <button class="btn" id="joinBtn">Join game</button>
+      <div class="err" id="nameErr"></div>
+    </section>
+
+    <!-- 3. joined, waiting for the tap that unlocks motion sensors -->
+    <section class="screen" id="sReady">
+      <div class="hero">🔪</div>
+      <h1 id="readyTitle">You're in</h1>
+      <p>One last step: iPhone needs a tap to switch on the motion sensors.</p>
+      <button class="btn" id="enable">Enable motion sensors</button>
+      <div class="err" id="readyErr"></div>
+    </section>
+
+    <!-- 4. playing -->
+    <section class="screen" id="sPlay">
+      <div class="pad" id="pad"><div class="ring2"></div><div class="aim" id="aim">🔪</div></div>
+      <div class="power">
+        <div class="bar" id="bar"><i id="barFill"></i></div>
+        <div class="plabel" id="plabel">SWING FASTER TO CUT</div>
+      </div>
+      <button class="btn ghost" id="recenter">⌖ Recenter</button>
+      <p style="font-size:13px;margin-top:-8px">Point at the laptop screen first, then tap Recenter.</p>
+      <div class="set">
+        <div class="row"><span>Sensitivity</span><span id="sensVal">Medium</span></div>
+        <input type="range" id="sens" min="15" max="70" value="50">
+      </div>
+    </section>
+
+    <!-- connection problem -->
+    <section class="screen" id="sError">
+      <div class="hero">📡</div>
+      <h1>Couldn't connect</h1>
+      <p id="errText"></p>
+      <button class="btn" id="retry">Try again</button>
+    </section>
+  </main>
+
+  <div id="glow"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  const socket = io();
+  const RAD = Math.PI / 180;
+  const SLOT_COLOR = ['#ff4d6d', '#6ee7ff'];
+
+  // Stop the page from scrolling / bouncing while swinging (sliders and the name box still work)
+  document.addEventListener('touchmove', e => { if (!e.target.closest('input')) e.preventDefault(); }, { passive: false });
+
+  // A random id kept for this tab: if the page reloads you get your player slot back
+  let pid = sessionStorage.getItem('swingPid');
+  if (!pid) { pid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now(); sessionStorage.setItem('swingPid', pid); }
+
+  let myName = localStorage.getItem('swingName') || '', mySlot = -1, joined = false;
+  let connected = false, sensing = false, haveSample = false, loopStarted = false;
+  let yawDeg = 0, pitchDeg = 0, yaw0 = 0, pitch0 = 0, needCalib = true;
+  let sx = 0.5, sy = 0.5, range = 35;            // range: +/- degrees of yaw that covers the screen width
+  let lastYaw = 0, lastPitch = 0, speed = 0, first = true, last = 0;
+  const norm180 = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
+
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+  function pill(kind, text) { $('pill').className = 'pill ' + kind; $('pillText').textContent = text; }
+  function fail(msg) { connected = false; pill('bad', 'Not connected'); $('errText').textContent = msg; show('sError'); }
+
+  // ---- connection ----
+  function hello() {   // step 1: tell the laptop the page is open (it hides its QR code straight away)
+    return new Promise((resolve, reject) => {
+      if (!room) return reject(new Error('No room code. Scan the QR code on the laptop screen.'));
+      socket.emit('ctrl:hello', { room }, r => r && r.ok ? resolve(r) : reject(new Error(r ? r.error : 'Could not reach the laptop.')));
+    });
+  }
+  function join(name) { // step 2: join with a name
+    return new Promise((resolve, reject) => {
+      socket.emit('ctrl:join', { room, name, pid }, r => r && r.ok ? resolve(r) : reject(new Error(r ? r.error : 'Could not join the game.')));
+    });
+  }
+  function afterJoin() {
+    joined = true; connected = true;
+    pill('ok', `${myName} · P${mySlot + 1}`);
+    const d = $('pillDot'); d.style.background = SLOT_COLOR[mySlot] || ''; d.style.boxShadow = `0 0 10px ${SLOT_COLOR[mySlot] || 'transparent'}`;
+    $('readyTitle').textContent = `You're in, ${myName}`;
+    if (sensing) { socket.emit('action', { type: 'ready' }); show('sPlay'); } else show('sReady');
+  }
+  async function connect() {
+    pill('', 'Connecting…');
+    if (!joined) show('sConnecting');
+    try {
+      if (joined) { const r = await join(myName); mySlot = r.slot; myName = r.name; afterJoin(); }
+      else {
+        const r = await hello();
+        $('nameInput').value = myName;
+        $('nameHint').textContent = r.others.length ? `${r.others[0]} is already in. Join them for a 60-second duel!` : 'Enter your name to join the game.';
+        pill('', 'Connected');
+        show('sName');
+      }
+    } catch (e) { fail(e.message); }
+  }
+  socket.on('connect', connect);
+  socket.on('disconnect', () => { connected = false; pill('bad', 'Reconnecting…'); });
+  socket.on('host:gone', () => { joined = false; sensing = false; fail('The laptop page was closed or refreshed. Scan the new QR code.'); });
+  $('retry').addEventListener('click', () => { if (room) connect(); });
+
+  async function doJoin() {
+    $('nameErr').textContent = '';
+    const name = $('nameInput').value.trim() || 'Player';
+    try {
+      const r = await join(name);
+      myName = r.name; mySlot = r.slot;
+      localStorage.setItem('swingName', myName);
+      afterJoin();
+    } catch (e) { $('nameErr').textContent = e.message; }
+  }
+  $('joinBtn').addEventListener('click', doJoin);
+  $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('nameInput').blur(); doJoin(); } });
+
+  // ---- motion sensors ----
+  function onOrient(e) {
+    if (e.alpha == null || e.beta == null) return;
+    const a = e.alpha * RAD, b = e.beta * RAD;
+    // Direction the phone's top edge (the blade) points to, in world space (x east, y north, z up)
+    const fx = -Math.sin(a) * Math.cos(b), fy = Math.cos(a) * Math.cos(b), fz = Math.sin(b);
+    yawDeg = Math.atan2(fx, fy) / RAD;                          // right = positive
+    pitchDeg = Math.asin(Math.max(-1, Math.min(1, fz))) / RAD;  // up = positive
+    haveSample = true;
+    if (needCalib) { yaw0 = yawDeg; pitch0 = pitchDeg; needCalib = false; }
+  }
+
+  async function enableSensors() {
+    if (!window.isSecureContext) throw new Error('Motion sensors need a secure (HTTPS) page. Use the link from the QR code.');
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();   // iPhone: must come from a tap
+      if (r !== 'granted') throw new Error('Motion access was blocked. Close this tab, scan the QR code again and tap Allow.');
+    }
+    window.addEventListener('deviceorientation', onOrient, true);
+    await new Promise((resolve, reject) => {
+      const t0 = performance.now();
+      const iv = setInterval(() => {
+        if (haveSample) { clearInterval(iv); resolve(); }
+        else if (performance.now() - t0 > 1800) { clearInterval(iv); reject(new Error('No motion data from this phone.')); }
+      }, 50);
+    });
+  }
+
+  $('enable').addEventListener('click', async () => {
+    $('readyErr').textContent = '';
+    try {
+      await enableSensors();
+      sensing = true;
+      socket.emit('action', { type: 'ready' });
+      show('sPlay');
+      try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (_) {}
+      if (!loopStarted) { loopStarted = true; requestAnimationFrame(loop); }
+    } catch (e) { $('readyErr').textContent = e.message; }
+  });
+
+  $('recenter').addEventListener('click', () => { needCalib = true; socket.emit('action', { type: 'recenter' }); });
+
+  const sensLabel = v => v < 33 ? 'Low' : v < 55 ? 'Medium' : 'High';
+  $('sens').addEventListener('input', e => {
+    const v = Number(e.target.value);
+    range = 85 - v;                 // higher sensitivity = less wrist movement needed
+    $('sensVal').textContent = sensLabel(v);
+  });
+
+  // ---- feedback from the laptop: a glowing screen edge (no white flash). Android also vibrates. ----
+  let glowTimer;
+  socket.on('haptic', d => {
+    if (navigator.vibrate) navigator.vibrate((d && d.ms) || 30);
+    const g = $('glow');
+    g.className = d && d.big ? 'bomb' : 'cut';
+    g.style.transition = 'none'; g.style.opacity = 1; void g.offsetWidth;
+    clearTimeout(glowTimer);
+    glowTimer = setTimeout(() => { g.style.transition = 'opacity .4s ease'; g.style.opacity = 0; }, 70);
+  });
+
+  // ---- main loop: send where the knife points ~60 times a second ----
+  function loop(t) {
+    requestAnimationFrame(loop);
+    if (!haveSample || t - last < 14) return;
+    const dt = Math.max(0.001, (t - last) / 1000); last = t;
+    if (first) { lastYaw = yawDeg; lastPitch = pitchDeg; first = false; }
+
+    const rangeY = range * 0.62;                       // screen is wider than tall
+    const nx = Math.max(-0.1, Math.min(1.1, 0.5 + norm180(yawDeg - yaw0) / (2 * range)));
+    const ny = Math.max(-0.1, Math.min(1.1, 0.5 - (pitchDeg - pitch0) / (2 * rangeY)));
+    sx += (nx - sx) * 0.7; sy += (ny - sy) * 0.7;      // light smoothing only: heavy smoothing delays the swing
+    if (connected && joined) socket.volatile.emit('aim', { x: sx, y: sy });
+
+    // swing power meter (degrees per second; the laptop cuts at roughly this speed)
+    const inst = Math.hypot(norm180(yawDeg - lastYaw), pitchDeg - lastPitch) / dt;
+    lastYaw = yawDeg; lastPitch = pitchDeg;
+    speed += (inst - speed) * 0.4;
+    const p = Math.min(1, speed / (range * 1.05));
+    $('barFill').style.width = (p * 100).toFixed(0) + '%';
+    $('bar').classList.toggle('hot', p >= 1);
+    $('plabel').textContent = p >= 1 ? 'SLICE!' : 'SWING FASTER TO CUT';
+
+    const pad = $('pad'), w = pad.clientWidth * 0.42;
+    const ax = Math.max(-w, Math.min(w, (sx - 0.5) * pad.clientWidth));
+    const ay = Math.max(-w, Math.min(w, (sy - 0.5) * pad.clientHeight));
+    $('aim').style.transform = `translate(-50%, -50%) translate(${ax}px, ${ay}px) rotate(${(sx - .5) * 60}deg)`;
+  }
+})();
+</script>
+</body>
+</html>
