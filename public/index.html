@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Swing Slice</title>
+<title>Phal Ninja</title>
 <style>
   :root { --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0c1c; cursor: none; font-family: var(--font); color: #f4f5ff; }
@@ -48,6 +48,28 @@
   #chip .pl { display: flex; align-items: center; }
   #chip i { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--c, #4ade80); box-shadow: 0 0 10px var(--c, #4ade80); margin-right: 8px; }
   #chip i.wait { background: transparent; border: 2px solid var(--c, #ffb703); box-shadow: none; }
+
+  /* Camera mode */
+  .names { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .names input { width: 220px; max-width: 100%; box-sizing: border-box; padding: 13px 15px; border-radius: 14px; border: 1px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 16px; outline: none; }
+  .names input:focus { border-color: #6ee7ff; }
+  .names input::placeholder { color: rgba(255,255,255,.4); }
+  .modes { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .big { flex: 1 1 220px; max-width: 300px; border: 0; border-radius: 18px; padding: 18px 20px; font: inherit; font-size: 19px; font-weight: 800; color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, #ff4d6d, #ff8a3d); box-shadow: 0 10px 30px rgba(255,77,109,.35); }
+  .big.alt { background: linear-gradient(135deg, #6a5cff, #35c6ff); box-shadow: 0 10px 30px rgba(53,198,255,.3); }
+  .big:disabled { opacity: .55; cursor: wait; }
+  #camMsg { min-height: 22px; margin: 14px 0 0; font-size: 14px; color: #ffd166; }
+  .tip { margin: 12px auto 0; max-width: 560px; font-size: 13px; line-height: 1.5; opacity: .6; }
+  #phoneBtn { margin-top: 18px; margin-right: 8px; background: transparent; color: rgba(244,245,255,.72); border: 1px solid rgba(255,255,255,.22);
+    border-radius: 99px; padding: 10px 20px; font: inherit; font-size: 14px; cursor: pointer; }
+  #phoneBtn:hover { background: rgba(255,255,255,.09); color: #fff; }
+  .p-body.off { display: none; }
+  .p-body { margin-top: 22px; }
+  #pipWrap { position: fixed; left: 18px; bottom: 44px; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #pipWrap.on { opacity: 1; }
+  #pip { width: 240px; height: 135px; border-radius: 14px; display: block; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
   #keys { position: fixed; left: 18px; bottom: 16px; font-size: 12px; opacity: .35; }
 </style>
 </head>
@@ -57,8 +79,20 @@
 <div id="pairWrap">
   <div id="pair">
     <div class="p-title">SWING SLICE</div>
-    <div class="p-sub">Your phone is the knife. One player: solo. Two players: a 60-second duel.</div>
-    <div class="p-body">
+    <div class="p-sub">Slice fruit with your finger. Your laptop camera tracks your hand.</div>
+    <div class="names">
+      <input id="n1" maxlength="14" placeholder="Player 1 name" autocomplete="off">
+      <input id="n2" maxlength="14" placeholder="Player 2 name (duel)" autocomplete="off">
+    </div>
+    <div class="modes">
+      <button class="big" id="camSolo">🖐 Play solo</button>
+      <button class="big alt" id="camDuel">⚔️ Duel · 2 players</button>
+    </div>
+    <div id="camMsg"></div>
+    <p class="tip">Sit facing a window or lamp so your hand is well lit, show your hand to the camera and point with your index finger.
+      For a duel, stand side by side: Player 1 on the left, Player 2 on the right.</p>
+    <button id="phoneBtn">Use phones as knives instead</button><button id="mouseBtn">Play with mouse instead</button>
+    <div class="p-body off" id="phoneBody">
       <div class="qrwrap">
         <img id="qr" alt="Scan to connect">
         <div class="code" id="code">····</div>
@@ -66,10 +100,9 @@
       <ol class="steps">
         <li><span><b>Scan</b> the QR code with your phone camera and open the link</span></li>
         <li><span><b>Type your name</b>, then tap “Enable motion sensors”</span></li>
-        <li><span><b>Point</b> the top of the phone at this screen, tap Recenter, then swing</span></li>
+        <li><span><b>Hold it like a knife</b>, point at this screen, tap Recenter, then swing</span></li>
       </ol>
     </div>
-    <button id="mouseBtn">Play with mouse instead</button>
   </div>
 </div>
 
@@ -77,8 +110,9 @@
   <img id="qr2" alt="Scan to join">
   <div><b>Add Player 2</b><span>Scan to start a 60-second duel</span></div>
 </div>
+<div id="pipWrap"><canvas id="pip" width="240" height="135"></canvas></div>
 <div id="chip"></div>
-<div id="keys">M mute · F fullscreen</div>
+<div id="keys">M mute · F fullscreen · Esc change mode</div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -115,7 +149,7 @@
   const wins = [0, 0];
   const players = [0, 1].map(() => ({ connected: false, ready: false, name: '', x: 0.5, y: 0.5 }));
   const mouse = { x: 0.5, y: 0.5 };
-  let pending = 0, mouseMode = false, muted = false;
+  let pending = 0, mouseMode = false, muted = false, camMode = false, camCount = 1;
   const connectedCount = () => players.filter(p => p.connected).length;
 
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -486,8 +520,8 @@
   // ---------- UI (pairing card, invite card, player chip) ----------
   function updateUI() {
     const cc = connectedCount();
-    $('pairWrap').classList.toggle('hide', mouseMode || cc > 0 || pending > 0);
-    $('invite').classList.toggle('on', !mouseMode && cc === 1 && (state === 'menu' || state === 'over'));
+    $('pairWrap').classList.toggle('hide', mouseMode || camMode || cc > 0 || pending > 0);
+    $('invite').classList.toggle('on', !mouseMode && !camMode && cc === 1 && (state === 'menu' || state === 'over'));
     let html = '';
     players.forEach((p, i) => {
       if (p.connected) html += `<span class="pl"><i class="${p.ready ? '' : 'wait'}" style="--c:${PCOL[i]}"></i>${esc(p.name)}</span>`;
@@ -497,14 +531,108 @@
     $('chip').innerHTML = html; $('chip').classList.toggle('on', !!html);
   }
 
+  // ---------- Camera mode: your index finger is the knife ----------
+  class OneEuro {                                          // steady when the hand is slow, instant when it is fast
+    constructor(minCut, beta) { this.minCut = minCut; this.beta = beta; this.x = null; this.dx = 0; this.t = 0; }
+    static a(cut, dt) { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); }
+    reset(v, t) { this.x = v; this.dx = 0; this.t = t; return v; }
+    f(v, t) {
+      if (this.x === null) return this.reset(v, t);
+      const dt = Math.max(0.001, Math.min(0.2, (t - this.t) / 1000)); this.t = t;
+      this.dx += ((v - this.x) / dt - this.dx) * OneEuro.a(1.0, dt);
+      this.x += (v - this.x) * OneEuro.a(this.minCut + this.beta * Math.abs(this.dx), dt);
+      return this.x;
+    }
+  }
+  const trk = [0, 1].map(() => ({ fx: new OneEuro(2.0, 5), fy: new OneEuro(2.0, 5), seen: -99, raw: { x: 0.5, y: 0.5 } }));
+  const cam = { video: document.createElement('video'), stream: null, hands: null, on: false, shown: [] };
+  cam.video.playsInline = true; cam.video.muted = true;
+  const pipCtx = $('pip').getContext('2d');
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const camMsg = s => { $('camMsg').textContent = s || ''; };
+
+  function feedHand(i, h, x0, w, t) {
+    // use the middle of the camera picture so you never have to reach the very edge; mirrored so it behaves like a mirror
+    const u = clamp01((((h.x - x0) / w) - 0.12) / 0.76), v = clamp01((h.y - 0.08) / 0.72);
+    players[i].x = trk[i].fx.f(u, t); players[i].y = trk[i].fy.f(v, t);
+    trk[i].raw = { x: h.x, y: h.y }; trk[i].seen = now;
+  }
+  function nearest(list, r) { let best = null, bd = 9; for (const h of list) { const d = Math.hypot(h.x - r.x, h.y - r.y); if (d < bd) { bd = d; best = h; } } return best; }
+  function onHands(landmarks, t) {
+    const hands = landmarks.map(l => ({ x: 1 - l[8].x, y: l[8].y, wx: 1 - l[0].x }));   // index fingertip + wrist, mirrored
+    cam.shown = hands;
+    if (!camMode) return;
+    if (camCount === 1) { const h = nearest(hands, trk[0].raw); if (h) feedHand(0, h, 0, 1, t); }
+    else for (let i = 0; i < 2; i++) {                      // duel: left half of the picture is Player 1, right half is Player 2
+      const h = nearest(hands.filter(q => (i === 0 ? q.wx < 0.5 : q.wx >= 0.5)), trk[i].raw);
+      if (h) feedHand(i, h, i * 0.5, 0.5, t);
+    }
+  }
+  function drawPip() {
+    const on = camMode && cam.on; $('pipWrap').classList.toggle('on', on);
+    if (!on) return;
+    const w = 240, h = 135, v = cam.video;
+    pipCtx.save(); pipCtx.clearRect(0, 0, w, h);
+    pipCtx.translate(w, 0); pipCtx.scale(-1, 1);            // mirrored like a selfie
+    if (v.readyState >= 2) pipCtx.drawImage(v, 0, 0, w, h); else { pipCtx.fillStyle = '#111'; pipCtx.fillRect(0, 0, w, h); }
+    pipCtx.restore();
+    if (camCount === 2) { pipCtx.strokeStyle = 'rgba(255,255,255,.5)'; pipCtx.setLineDash([4, 4]); pipCtx.beginPath(); pipCtx.moveTo(w / 2, 0); pipCtx.lineTo(w / 2, h); pipCtx.stroke(); pipCtx.setLineDash([]); }
+    for (const q of cam.shown) { pipCtx.fillStyle = camCount === 2 ? PCOL[q.wx < 0.5 ? 0 : 1] : '#4ade80'; pipCtx.beginPath(); pipCtx.arc(q.x * w, q.y * h, 6, 0, 6.283); pipCtx.fill(); }
+    const lost = camCount === 2 ? [0, 1].some(i => now - trk[i].seen > 1.2) : now - trk[0].seen > 1.2;
+    if (lost) { pipCtx.fillStyle = 'rgba(0,0,0,.55)'; pipCtx.fillRect(0, h - 26, w, 26); pipCtx.fillStyle = '#ffd166'; pipCtx.font = '700 13px sans-serif'; pipCtx.textAlign = 'center';
+      pipCtx.fillText(camCount === 2 ? 'Show both hands to the camera' : 'Show your hand to the camera', w / 2, h - 8); }
+  }
+  function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load hand tracking files. Did you run npm install?')); document.head.appendChild(s); }); }
+
+  async function startCamera(count) {
+    const n1 = ($('n1').value.trim() || 'Player 1').slice(0, 14);
+    let n2 = ($('n2').value.trim() || 'Player 2').slice(0, 14); if (n2.toLowerCase() === n1.toLowerCase()) n2 += ' 2';
+    try { localStorage.setItem('swingCamNames', JSON.stringify([$('n1').value.trim(), $('n2').value.trim()])); } catch (e) {}
+    $('camSolo').disabled = $('camDuel').disabled = true;
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('The camera needs a secure page (https or localhost).');
+      camMsg('Allow the camera when your browser asks…');
+      cam.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+      cam.video.srcObject = cam.stream; await cam.video.play();
+      camMsg('Loading hand tracking… (a few seconds the first time)');
+      await loadScript('/vendor/hands/hands.js');
+      cam.hands = new window.Hands({ locateFile: f => '/vendor/hands/' + f });
+      cam.hands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.55, minTrackingConfidence: 0.5 });
+      cam.hands.onResults(r => onHands(r.multiHandLandmarks || [], performance.now()));
+      await cam.hands.initialize();
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      camMsg(/denied|NotAllowed|Permission/i.test(m) ? 'Camera is blocked. Click the camera icon in the address bar, allow it, then try again.'
+        : /NotFound|Devices/i.test(m) ? 'No camera found on this laptop.' : m);
+      $('camSolo').disabled = $('camDuel').disabled = false; return;
+    }
+    camCount = count; camMode = true; cam.on = true;
+    players[0].connected = players[0].ready = true; players[0].name = n1; players[0].x = players[0].y = 0.5;
+    players[1].connected = players[1].ready = count === 2; players[1].name = count === 2 ? n2 : ''; players[1].x = players[1].y = 0.5;
+    trk.forEach(t => { t.fx.x = null; t.fy.x = null; t.seen = -99; t.raw = { x: 0.5, y: 0.5 }; });
+    camMsg(''); updateUI(); checkAbort();
+    let lastVT = -1;
+    (async function loop() {
+      if (!cam.on) return;
+      const v = cam.video;
+      if (v.readyState >= 2 && v.currentTime !== lastVT) { lastVT = v.currentTime; try { await cam.hands.send({ image: v }); } catch (e) {} }
+      requestAnimationFrame(loop);
+    })();
+  }
+  $('camSolo').addEventListener('click', () => startCamera(1));
+  $('camDuel').addEventListener('click', () => startCamera(2));
+  $('phoneBtn').addEventListener('click', () => { const b = $('phoneBody'); b.classList.toggle('off'); $('phoneBtn').textContent = b.classList.contains('off') ? 'Use phones as knives instead' : 'Hide phone setup'; });
+  try { const nm = JSON.parse(localStorage.getItem('swingCamNames') || '[]'); $('n1').value = nm[0] || ''; $('n2').value = nm[1] || ''; } catch (e) {}
+  if (/[?&]debug\b/.test(location.search)) window.__swing = { onHands: (l) => onHands(l, performance.now()), players, get state() { return state; }, get play() { return play; }, get cam() { return { camMode, camCount }; } };
+
   // ---------- Networking ----------
   socket = io();
   socket.on('connect', () => {
-    players.forEach(p => { p.connected = false; p.ready = false; });
-    pending = 0; updateUI();
+    if (!camMode) { players.forEach(p => { p.connected = false; p.ready = false; }); pending = 0; updateUI(); }
     socket.emit('host:create', null, ({ code, qr }) => { $('code').textContent = 'ROOM ' + code; $('qr').src = qr; $('qr2').src = qr; });
   });
   socket.on('lobby', L => {
+    if (camMode) return;
     L.players.forEach((p, i) => {
       const pl = players[i];
       if (!p) { pl.connected = false; pl.ready = false; return; }
@@ -515,8 +643,9 @@
     pending = L.pending;
     checkAbort(); updateUI();
   });
-  socket.on('aim', d => { const p = players[d.slot]; if (p) { p.x = d.x; p.y = d.y; } });
+  socket.on('aim', d => { if (camMode) return; const p = players[d.slot]; if (p) { p.x = d.x; p.y = d.y; } });
   socket.on('action', d => {
+    if (camMode) return;
     const p = players[d.slot];
     if (p && d.type === 'recenter') { p.x = 0.5; p.y = 0.5; toast('Recentered', W / 2, H * 0.4, PCOL[d.slot], 28); }
   });
@@ -526,6 +655,7 @@
   addEventListener('keydown', e => {
     if (e.code === 'Space' && (state === 'menu' || state === 'over') && startable()) beginRound();
     if (e.code === 'KeyM') { muted = !muted; toast(muted ? 'Sound off' : 'Sound on', W / 2, H * 0.4, '#fff', 28); }
+    if (e.code === 'Escape' && camMode) location.reload();
     if (e.code === 'KeyF') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
   });
 
@@ -634,16 +764,19 @@
 
   function menuMessage() {
     const c = connectedCount(), rdy = players.filter(p => p.connected && p.ready).length;
+    if (camMode) return c === 2 ? `DUEL  ·  ${players[0].name}  vs  ${players[1].name}  ·  ${DUEL_SECONDS} seconds` : `${players[0].name}: point with your index finger and swipe fast across the fruit`;
     if (c === 0) return mouseMode ? 'Move your mouse fast across the fruit to cut' : '';
     if (c === 1) return rdy ? 'Point at the screen, tap Recenter, then swing fast to cut' : 'Tap “Enable motion sensors” on your phone';
     return rdy === 2 ? `DUEL  ·  ${players[0].name}  vs  ${players[1].name}  ·  ${DUEL_SECONDS} seconds` : 'Waiting for both players to enable motion sensors';
   }
 
   function drawMenu() {
+    if (!(mouseMode || camMode || connectedCount() > 0 || pending > 0)) return;   // the pairing card is up: it has its own title
     title('SWING SLICE', H * 0.15, Math.min(W * 0.1, H * 0.15));
     const msg = menuMessage();
     txt(msg, W / 2, H * 0.25, Math.max(16, H * 0.028), 'rgba(255,255,255,.78)', 600);
-    if (connectedCount() === 1) txt('Want a duel? Scan the small QR code to add a second player.', W / 2, H * 0.31, Math.max(13, H * 0.021), 'rgba(255,255,255,.45)', 600);
+    if (camMode) { if (best && connectedCount() < 2) txt('Best  ' + best, W / 2, H * 0.31, Math.max(15, H * 0.024), 'rgba(255,255,255,.45)', 700); }
+    else if (connectedCount() === 1) txt('Want a duel? Scan the small QR code to add a second player.', W / 2, H * 0.31, Math.max(13, H * 0.021), 'rgba(255,255,255,.45)', 600);
     else if (best && connectedCount() < 2) txt('Best  ' + best, W / 2, H * 0.31, Math.max(15, H * 0.024), 'rgba(255,255,255,.45)', 700);
     const sf = menuArena.objs.find(o => o.start);
     if (sf) txt(connectedCount() === 2 ? 'Slice the watermelon to start the duel' : 'Slice the watermelon to start', W / 2, sf.y + sf.r + Math.max(34, H * 0.05), Math.max(18, H * 0.03), '#ffd166', 800);
@@ -707,6 +840,7 @@
     }
     ctx.globalAlpha = 1;
     ctx.restore();
+    drawPip();
   }
 
   let last = performance.now();

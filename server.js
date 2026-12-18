@@ -50,6 +50,7 @@ function cleanName(s) {
 (async () => {
   const ip = lanIP();
   const app = express();
+  app.use('/vendor/hands', express.static(path.join(__dirname, 'node_modules', '@mediapipe', 'hands')));   // hand-tracking model + wasm, served by us (no CDN)
   app.use(express.static(path.join(__dirname, 'public')));
   app.get('/healthz', (_req, res) => res.type('text').send('ok'));
 

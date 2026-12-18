@@ -32,30 +32,25 @@ npm start
 Open `https://localhost:3000`, accept the warning (Advanced > Proceed), scan the QR code, accept it again on the phone.
 Both devices must be on the same Wi-Fi. College Wi-Fi often blocks that, so use your phone hotspot if it fails.
 
-## How to play
-1. Scan the QR code. The scan card disappears from the laptop as soon as the phone opens the link.
-2. On the phone type your **name** and tap Join, then tap **Enable motion sensors** (iPhone asks for permission).
-3. Point the top of the phone at the laptop, tap **Recenter**.
-4. Slice the watermelon to start.
+## How to play (camera mode, the easy way)
+1. Open the game on the laptop (`npm start`, then the address it prints, or your Render URL).
+2. Type your name (and a second name for a duel), then click **Play solo** or **Duel · 2 players**.
+3. Allow the camera. Hand tracking loads in a few seconds.
+4. Show your hand and point with your **index finger**. The fingertip is the knife. Swipe fast across the fruit to cut.
+5. Slice the watermelon to start.
 
-**One player = solo.** Swing fast to cut. Bombs end the game. You have 3 lives.
+**Solo:** 3 lives, bombs end the game.
 
-**Two players = duel.** After the first player joins, a small QR code appears in the corner of the laptop screen.
-The second player scans it, types their name and enables motion. When both are ready, slice the watermelon:
-- The screen splits in half, one side per player, with a 3-2-1 countdown.
-- Both players get exactly the same fruit at the same time, so it is fair.
-- 60 seconds. Higher score wins. A bomb costs you 5 points (it does not end your round) and there are no lives.
-- A winner card with the final scores and a running series score (for rematches) is shown at the end.
-- If a player leaves mid-duel, the round is cancelled and you return to the menu.
+**Duel:** stand side by side. Player 1 is on the left, Player 2 on the right. The screen splits in half and both sides get the same fruit.
+60 seconds, higher score wins, a bomb costs 5 points. A small camera preview in the corner shows what the game sees. Press **Esc** to change mode.
+Shorter duel while testing: add `?t=20` to the address.
 
-Want a shorter duel while testing? Open the game with `?t=20` on the end of the address (20 seconds).
+Tips: sit facing a window or lamp (not with a window behind you), keep your hand about an arm's length from the laptop, and keep the other hand out of the picture in solo mode.
 
-The phone shows a swing power bar: when it lights up, you are fast enough to cut.
-On every phone the screen edge glows when you cut (blue) or hit a bomb (red). Android also vibrates.
-iPhone Safari does not allow vibration from web pages, so the glow is the feedback there.
+### Phones as knives (optional)
+Click "Use phones as knives instead" on the first screen for the QR-code mode: scan, type a name, enable motion sensors, hold the phone like a knife,
+point at the screen and tap Recenter. One phone is solo, two phones make a duel. Needs HTTPS, so use the Render URL on iPhone.
 
-No phone handy? Click "Play with mouse instead".
-Keys: **Space** start / restart, **M** mute, **F** fullscreen.
 
 ## Tuning (public/index.html)
 - `SLICE_SPEED`: how fast a swing must be to cut (default `H * 0.9`; raise it for harder).

@@ -1,10 +1,13 @@
 {
   "name": "swing-slice",
   "version": "1.0.0",
-  "description": "Fruit-slicing game: your phone is the knife, your laptop is the screen",
+  "description": "Fruit-slicing game: slice with your hand on the webcam (or use your phone as the knife)",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
+  "scripts": {
+    "start": "node server.js"
+  },
   "dependencies": {
+    "@mediapipe/hands": "0.4.1675469240",
     "express": "^4.19.2",
     "qrcode": "^1.5.3",
     "selfsigned": "^2.4.1",
