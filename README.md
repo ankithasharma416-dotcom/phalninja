@@ -1,4 +1,4 @@
-# Swing Slice
+# Phal Ninja
 
 Fruit-slicing game. Your **phone is the knife**, your **laptop is the screen**.
 Point the top of the phone at the laptop to aim, and swing fast to cut. Slow movement does nothing.
@@ -39,7 +39,7 @@ Both devices must be on the same Wi-Fi. College Wi-Fi often blocks that, so use 
 4. Show your hand and point with your **index finger**. The fingertip is the knife. Swipe fast across the fruit to cut.
 5. Slice the watermelon to start.
 
-**Solo:** 3 lives, bombs end the game.
+**Solo:** you can miss 6 fruits (shown as X marks), bombs end the game.
 
 **Duel:** stand side by side. Player 1 is on the left, Player 2 on the right. The screen splits in half and both sides get the same fruit.
 60 seconds, higher score wins, a bomb costs 5 points. A small camera preview in the corner shows what the game sees. Press **Esc** to change mode.
