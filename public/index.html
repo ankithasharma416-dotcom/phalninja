@@ -102,7 +102,7 @@
   const PCOL = ['#ff4d6d', '#6ee7ff'];                    // player 1 pink, player 2 cyan
   const PRGB = ['255,110,140', '110,225,255'];
   const G = () => H * 1.5;                                 // gravity px/s^2
-  const SLICE_SPEED = () => H * 0.9;                       // blade speed (px/s) needed to cut: slow moves do nothing
+  const SLICE_SPEED = () => H * 0.55;                       // blade speed (px/s) needed to cut: slow moves do nothing
 
   // ---------- State ----------
   let state = 'menu';                                      // menu | countdown | play | over
@@ -221,13 +221,16 @@
     }
     update(dt, canSlice) {
       const p = this.src(); this.pnx = this.nx; this.pny = this.ny;
-      const k = 1 - Math.exp(-dt * 40);
+      const k = 1 - Math.exp(-dt * 30);
       this.nx += (p.x - this.nx) * k; this.ny += (p.y - this.ny) * k;
       // speed measured against the full screen so a half-width duel arena needs the same swing as solo
       const inst = Math.hypot((this.nx - this.pnx) * W, (this.ny - this.pny) * H) / Math.max(dt, 0.001);
-      this.speed += (inst - this.speed) * 0.5;
+      this.speed += (inst - this.speed) * 0.35;
+      // a fast frame keeps the knife "sharp" for a moment, so one jittery frame in a swing can't cancel the cut
+      if (canSlice && Math.max(this.speed, inst * 0.8) > SLICE_SPEED()) this.sharp = 0.14;
+      else this.sharp = Math.max(0, (this.sharp || 0) - dt);
       const was = this.active;
-      this.active = canSlice && this.speed > SLICE_SPEED();
+      this.active = canSlice && this.sharp > 0;
       if (this.active && !was) sfx.whoosh();
       this.trail.push({ nx: this.nx, ny: this.ny, t: now, a: this.active });
       while (this.trail.length && now - this.trail[0].t > 0.22) this.trail.shift();
@@ -299,7 +302,7 @@
           const dl = Math.hypot(bx - ax, by - ay) || 1, dx = (bx - ax) / dl, dy = (by - ay) / dl;
           for (const o of this.objs) {
             if (o.dead) continue;
-            if (distToSeg(o.x, o.y, ax, ay, bx, by) <= o.r * 0.95) this.handleSlice(o, dx, dy, b);
+            if (distToSeg(o.x, o.y, ax, ay, bx, by) <= o.r * 1.2) this.handleSlice(o, dx, dy, b);
           }
         }
       }

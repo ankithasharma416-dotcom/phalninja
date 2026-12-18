@@ -118,7 +118,7 @@
         <div class="plabel" id="plabel">SWING FASTER TO CUT</div>
       </div>
       <button class="btn ghost" id="recenter">⌖ Recenter</button>
-      <p style="font-size:13px;margin-top:-8px">Point at the laptop screen first, then tap Recenter.</p>
+      <p style="font-size:13px;margin-top:-8px">Hold it like a knife (flat or upright, either works), point at the laptop, then tap Recenter. Swing with your wrist, not your whole arm.</p>
       <div class="set">
         <div class="row"><span>Sensitivity</span><span id="sensVal">Medium</span></div>
         <input type="range" id="sens" min="15" max="70" value="50">
@@ -217,13 +217,33 @@
   // ---- motion sensors ----
   function onOrient(e) {
     if (e.alpha == null || e.beta == null) return;
-    const a = e.alpha * RAD, b = e.beta * RAD;
-    // Direction the phone's top edge (the blade) points to, in world space (x east, y north, z up)
-    const fx = -Math.sin(a) * Math.cos(b), fy = Math.cos(a) * Math.cos(b), fz = Math.sin(b);
+    const a = e.alpha * RAD, b = e.beta * RAD, g = (e.gamma || 0) * RAD;
+    const sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b), sg = Math.sin(g), cg = Math.cos(g);
+    // Phone's top edge and the back of the phone, in world space (x east, y north, z up).
+    // Pointing = top edge + back. Held flat, the top edge decides the direction; held upright, the back does.
+    // So aiming stays stable however you hold it (the top edge alone goes wild when the phone is upright).
+    const tx = -sa * cb, ty = ca * cb, tz = sb;
+    const bx = -(ca * sg + sa * sb * cg), by = -(sa * sg - ca * sb * cg), bz = -(cb * cg);
+    let fx = tx + bx, fy = ty + by, fz = tz + bz;
+    const n = Math.hypot(fx, fy, fz) || 1; fx /= n; fy /= n; fz /= n;
     yawDeg = Math.atan2(fx, fy) / RAD;                          // right = positive
     pitchDeg = Math.asin(Math.max(-1, Math.min(1, fz))) / RAD;  // up = positive
     haveSample = true;
-    if (needCalib) { yaw0 = yawDeg; pitch0 = pitchDeg; needCalib = false; }
+    if (needCalib) { yaw0 = yawDeg; pitch0 = pitchDeg; needCalib = false; resetFilter = true; }
+  }
+
+  // One Euro filter: steady when you hold still, quick when you swing (no lag on the cut)
+  const OE = { minCut: 1.6, beta: 7, dCut: 1.0 };
+  const oe = { x: null, y: null, dx: 0, dy: 0 };
+  let resetFilter = true;
+  const lpAlpha = (cut, dt) => { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); };
+  function oneEuro(nx, ny, dt) {
+    if (resetFilter || oe.x === null) { oe.x = nx; oe.y = ny; oe.dx = oe.dy = 0; resetFilter = false; return; }
+    const ad = lpAlpha(OE.dCut, dt);
+    oe.dx += ((nx - oe.x) / dt - oe.dx) * ad; oe.dy += ((ny - oe.y) / dt - oe.dy) * ad;
+    const sp = Math.hypot(oe.dx, oe.dy);
+    const a = lpAlpha(OE.minCut + OE.beta * sp, dt);
+    oe.x += (nx - oe.x) * a; oe.y += (ny - oe.y) * a;
   }
 
   async function enableSensors() {
@@ -284,14 +304,14 @@
     const rangeY = range * 0.62;                       // screen is wider than tall
     const nx = Math.max(-0.1, Math.min(1.1, 0.5 + norm180(yawDeg - yaw0) / (2 * range)));
     const ny = Math.max(-0.1, Math.min(1.1, 0.5 - (pitchDeg - pitch0) / (2 * rangeY)));
-    sx += (nx - sx) * 0.7; sy += (ny - sy) * 0.7;      // light smoothing only: heavy smoothing delays the swing
+    oneEuro(nx, ny, dt); sx = oe.x; sy = oe.y;         // smooth when slow, instant when fast
     if (connected && joined) socket.volatile.emit('aim', { x: sx, y: sy });
 
     // swing power meter (degrees per second; the laptop cuts at roughly this speed)
     const inst = Math.hypot(norm180(yawDeg - lastYaw), pitchDeg - lastPitch) / dt;
     lastYaw = yawDeg; lastPitch = pitchDeg;
     speed += (inst - speed) * 0.4;
-    const p = Math.min(1, speed / (range * 1.05));
+    const p = Math.min(1, speed / (range * 0.7));
     $('barFill').style.width = (p * 100).toFixed(0) + '%';
     $('bar').classList.toggle('hot', p >= 1);
     $('plabel').textContent = p >= 1 ? 'SLICE!' : 'SWING FASTER TO CUT';
