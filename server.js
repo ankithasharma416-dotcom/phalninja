@@ -235,6 +235,12 @@ function cleanName(s) {
       ack && ack({ ok: true, code: c, id: socket.id });
       onPush(r);
     });
+    socket.on('on:rename', d => {
+      const r = orooms.get(socket.data.oroom), me = r && r.players.get(socket.id);
+      if (!me || r.status === 'playing') return;
+      const old = me.name; me.name = '\u0000'; me.name = uniqueName(r, d && d.name) || old;
+      onPush(r);
+    });
     socket.on('on:start', d => {
       const r = orooms.get(socket.data.oroom);
       if (!r || r.host !== socket.id || r.status === 'playing' || r.players.size < 2) return;

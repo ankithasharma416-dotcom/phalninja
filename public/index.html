@@ -98,6 +98,15 @@
   .pl-row b { flex: 0 0 28px; font-size: 20px; text-align: center; }
   .pl-row .sc { margin-left: auto; font-size: 22px; font-weight: 900; }
   .pl-row.me { background: rgba(255,209,102,.18); outline: 1px solid rgba(255,209,102,.5); }
+  #pair.invite #n2, #pair.invite .modes, #pair.invite #onHost, #pair.invite .tip, #pair.invite #phoneBtn, #pair.invite #mouseBtn, #pair.invite #phoneBody, #pair.invite .or small { display: none; }
+  #inviteHead { display: none; font-size: 18px; font-weight: 800; margin: 2px 0 14px; color: #ffe9b0; }
+  #pair.invite #inviteHead { display: block; }
+  #invOff { display: none; margin: 12px auto 0; background: none; border: 0; color: rgba(255,255,255,.55); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+  #pair.invite #invOff { display: block; }
+  .lb-name { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .lb-name input { flex: 1; min-width: 0; box-sizing: border-box; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 15px; font-weight: 700; outline: none; }
+  .lb-name input:focus { border-color: #6ee7ff; }
+  .lb-name button { border: 0; border-radius: 12px; padding: 0 16px; font: inherit; font-weight: 800; color: #fff; background: rgba(255,255,255,.16); cursor: pointer; }
   .pl-row .you { opacity: .55; font-weight: 600; font-size: 13px; }
   .lb-win { text-align: center; font-size: 28px; font-weight: 900; color: #ffd166; margin-bottom: 2px; }
   #lbMsg { min-height: 20px; font-size: 14px; opacity: .75; margin: 4px 0 10px; }
@@ -115,6 +124,7 @@
   <div id="pair">
     <div class="p-title">PHAL NINJA</div>
     <div class="p-sub">Slice fruit with your finger. Your laptop camera tracks your hand.</div>
+    <div id="inviteHead"></div>
     <div class="names">
       <input id="n1" maxlength="14" placeholder="Your name" autocomplete="off">
       <input id="n2" maxlength="14" placeholder="Player 2 (same laptop)" autocomplete="off">
@@ -131,6 +141,7 @@
       </div>
     </div>
     <div id="camMsg"></div>
+    <button id="invOff">Not this room? Show all options</button>
     <p class="tip">Sit facing a window or lamp so your hand is well lit, show your hand to the camera and point with your index finger.
       For a duel, stand side by side: Player 1 on the left, Player 2 on the right.</p>
     <button id="phoneBtn">Use phones as knives instead</button><button id="mouseBtn">Play with mouse instead</button>
@@ -153,6 +164,7 @@
     <div class="lb-label">ROOM CODE</div>
     <div class="lb-code" id="lbCode">····</div>
     <div class="lb-share"><input id="lbLink" readonly><button id="lbCopy">Copy invite link</button></div>
+    <div class="lb-name" id="lbNameBox"><input id="lbName" maxlength="14" placeholder="Your name" autocomplete="off"><button id="lbSave">Change name</button></div>
     <div id="lbResults"></div>
     <div id="lbPlayers"></div>
     <div id="lbMsg"></div>
@@ -999,6 +1011,7 @@
     });
   }
   async function startCamera(count, onl) {
+    if (onl && !$('n1').value.trim()) { camMsg('Type your name first. This is what everyone in the room will see.'); $('n1').focus(); return; }
     const n1 = ($('n1').value.trim() || 'Player 1').slice(0, 14);
     let n2 = ($('n2').value.trim() || 'Player 2').slice(0, 14); if (n2.toLowerCase() === n1.toLowerCase()) n2 += ' 2';
     try { localStorage.setItem('swingCamNames', JSON.stringify([$('n1').value.trim(), $('n2').value.trim()])); } catch (e) {}
@@ -1009,7 +1022,7 @@
         : /NotFound|Devices/i.test(m) ? 'No camera found on this laptop.' : m);
       setButtons(false); return;
     }
-    if (onl) enterOnline(onl, $('n1').value.trim().slice(0, 14) || 'Player'); else enterCamMode(count, n1, n2);
+    if (onl) enterOnline(onl, $('n1').value.trim().slice(0, 14)); else enterCamMode(count, n1, n2);
   }
   $('onHost').addEventListener('click', () => startCamera(1, { kind: 'create' }));
   $('onJoin').addEventListener('click', () => {
@@ -1019,7 +1032,9 @@
   });
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('onJoin').click(); });
   { const q = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-    if (q.length === 4) { $('joinCode').value = q; camMsg(`You're invited to room ${q}. Type your name, then press Join.`); setTimeout(() => $('n1').focus(), 50); } }
+    if (q.length === 4) { $('joinCode').value = q; $('pair').classList.add('invite'); $('inviteHead').textContent = `You're invited to room ${q}`; $('n1').placeholder = 'Type your name'; $('n1').autofocus = true; setTimeout(() => $('n1').focus(), 50); }
+    $('invOff').addEventListener('click', () => { $('pair').classList.remove('invite'); $('n1').placeholder = 'Your name'; }); }
+  $('n1').addEventListener('keydown', e => { if (e.key === 'Enter' && $('pair').classList.contains('invite')) $('onJoin').click(); });
   $('camSolo').addEventListener('click', () => startCamera(1));
   $('camDuel').addEventListener('click', () => startCamera(2));
   $('phoneBtn').addEventListener('click', () => { const b = $('phoneBody'); b.classList.toggle('off'); $('phoneBtn').textContent = b.classList.contains('off') ? 'Use phones as knives instead' : 'Hide phone setup'; });
@@ -1035,6 +1050,10 @@
     const me = online.id, isHost = online.host === me, medals = ['🥇', '🥈', '🥉'], n = online.players.length;
     $('lbCode').textContent = online.code; $('lbLink').value = location.origin + '/?room=' + online.code;
     const R = $('lbResults'), P = $('lbPlayers');
+    $('lbNameBox').style.display = online.result ? 'none' : 'flex';
+    const mine = (online.players.find(p => p.id === me) || {}).name || '';
+    if (document.activeElement !== $('lbName')) $('lbName').value = mine;
+    if (mine) players[0].name = mine;
     if (online.result) {
       const top = online.result[0], tie = online.result.filter(p => p.score === top.score);
       R.innerHTML = `<div class="lb-win">${tie.length > 1 ? "🤝 It's a draw!" : '🏆 ' + esc(top.name) + ' wins!'}</div>` +
@@ -1083,6 +1102,9 @@
     });
   }
   $('lbStart').addEventListener('click', () => { if (online.host === online.id) socket.emit('on:start', { duration: Number($('lbDur').value) }); });
+  const doRename = () => { const v = $('lbName').value.trim().slice(0, 14); if (!v) return; socket.emit('on:rename', { name: v }); $('lbName').blur(); };
+  $('lbSave').addEventListener('click', doRename);
+  $('lbName').addEventListener('keydown', e => { if (e.key === 'Enter') doRename(); });
   $('lbLeave').addEventListener('click', () => { socket.emit('on:leave'); location.href = location.pathname; });
   $('lbCopy').addEventListener('click', async () => {
     const link = $('lbLink').value;
